@@ -15,8 +15,11 @@
       --accent-yellow: #fff000;
       --accent-green: #22c55e;
       --accent-red: #ef4444;
-      --table-row-1: #10455b;
-      --table-row-2: #165973;
+      --accent-amber: #f59e0b;
+      --table-head: #0d1622;
+      --table-row-1: #132030;
+      --table-row-2: #18283c;
+      --table-empty: #101a27;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
@@ -75,7 +78,7 @@
       border-radius: 12px; padding: 12px 18px; transition: background 0.3s, border-color 0.3s;
     }
     .stat-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.85; margin-bottom: 4px; }
-    .stat-val { font-size: 22px; font-weight: 800; }
+    .stat-val { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
     /* SPECIAL CARD COLORS */
     .card-purple { background: #4a154b; border-color: #6b216d; }
@@ -83,7 +86,7 @@
     .card-orange { background: #b84a14; border-color: #d95d1e; }
     .card-blue   { background: #0066b2; border-color: #0b84de; }
 
-    /* DYNAMIC TOTAL FLOATING */
+    /* DYNAMIC UNREALIZED PnL */
     .flt-neutral { background: var(--card-dark); border-color: var(--card-border); color: #fff; }
     .flt-profit  { background: #0f2e1d; border-color: var(--accent-green); color: var(--accent-green); }
     .flt-minus   { background: #fff000; border-color: #d4c800; color: #d90429; }
@@ -102,44 +105,57 @@
     .node-card {
       background: var(--card-dark); border: 1px solid var(--card-border);
       border-radius: 16px; padding: 18px 20px;
-      display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: stretch;
+      display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: stretch;
     }
     .node-left { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-    .node-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .node-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .node-id { font-size: 20px; font-weight: 800; }
     .badge-online { color: var(--accent-green); font-size: 13px; font-weight: 700; }
     .badge-offline { color: var(--accent-red); font-size: 13px; font-weight: 700; }
+    .badge-sync {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      color: var(--accent-amber); background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
     .node-broker { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
     .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metrics-row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .metrics-row-4 { display: grid; grid-template-columns: 1.2fr 1.2fr 0.7fr 0.7fr; gap: 8px; }
     .m-label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
-    .m-val { font-size: 14px; font-weight: 700; }
+    .m-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
     .text-green { color: var(--accent-green); }
     .text-red { color: var(--accent-red); }
+    .text-amber { color: var(--accent-amber); }
 
-    /* HISTORY TABLE */
-    .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid #1e3a52; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
-    thead th {
-      background: #05090e; color: #fff; padding: 8px 6px;
-      font-weight: 700; font-size: 11px; letter-spacing: 0.4px;
-      border-bottom: 2px solid #fff;
+    /* HISTORY TABLE (MATCHING DARK SLATE PALETTE) */
+    .table-wrap {
+      overflow-x: auto; border-radius: 10px;
+      border: 1px solid var(--card-border); background: var(--table-head);
     }
-    tbody td { padding: 8px 6px; height: 32px; white-space: nowrap; }
-    tbody tr:nth-child(odd) { background: var(--table-row-1); }
-    tbody tr:nth-child(even) { background: var(--table-row-2); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+    thead th {
+      background: var(--table-head); color: var(--text-muted); padding: 9px 6px;
+      font-weight: 700; font-size: 11px; letter-spacing: 0.4px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    tbody td { padding: 8px 6px; height: 32px; white-space: nowrap; border-bottom: 1px solid rgba(35, 53, 77, 0.55); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.row-data:nth-child(odd) { background: var(--table-row-1); }
+    tbody tr.row-data:nth-child(even) { background: var(--table-row-2); }
+    tbody tr.row-data:hover { background: #20354e; }
+    tbody tr.row-empty { background: var(--table-empty); }
 
     /* SCROLL BOTTOM / TOP BUTTON */
     .expand-wrap { text-align: center; margin-top: 20px; }
     .btn-expand {
-      width: 44px; height: 44px; border-radius: 50%; border: none;
-      background: #105573; color: #fff; font-size: 20px; cursor: pointer;
+      width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--card-border);
+      background: var(--card-dark); color: #fff; font-size: 20px; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
-      transition: transform 0.2s, background 0.2s;
+      transition: transform 0.2s, background 0.2s, border-color 0.2s;
     }
-    .btn-expand:hover { background: #16739c; }
+    .btn-expand:hover { background: #1e324a; border-color: var(--accent-yellow); }
     .btn-expand.rotated { transform: rotate(180deg); }
 
     @media (max-width: 1024px) {
@@ -198,7 +214,7 @@
         <div class="stat-val" id="sum-equity">Rp 0</div>
       </div>
       <div class="stat-card flt-neutral" id="card-floating">
-        <div class="stat-label">TOTAL FLOATING</div>
+        <div class="stat-label">UNREALIZED PnL</div>
         <div class="stat-val" id="sum-floating">Rp 0</div>
       </div>
     </div>
@@ -214,8 +230,24 @@
         <div class="stat-val" id="sum-today">Rp 0</div>
       </div>
       <div class="stat-card card-orange">
-        <div class="stat-label">TOTAL PROFIT SEASON</div>
+        <div class="stat-label">TOTAL PROFIT</div>
         <div class="stat-val" id="sum-season">Rp 0</div>
+      </div>
+    </div>
+
+    <!-- BARIS 2B: CASHFLOW & RECONCILIATION -->
+    <div class="grid-3">
+      <div class="stat-card">
+        <div class="stat-label">TOTAL DEPOSIT</div>
+        <div class="stat-val text-green" id="sum-deposit">Rp 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">TOTAL WITHDRAWAL</div>
+        <div class="stat-val text-red" id="sum-withdrawal">Rp 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">NET CASHFLOW</div>
+        <div class="stat-val" id="sum-net-cashflow">Rp 0</div>
       </div>
     </div>
 
@@ -312,7 +344,6 @@
     window.addEventListener("scroll", syncScrollBtn, { passive: true });
     window.addEventListener("resize", syncScrollBtn, { passive: true });
 
-    // Kunci akun agar Profit Season merepresentasikan total profit dalam 1 akun (hindari double-count antar node/EA)
     function getAccountKey(node) {
       const acc = String(node.account_number || "").trim();
       return acc ? `ACC:${acc}` : `NODE:${node.node_id}`;
@@ -374,32 +405,71 @@
         filtered = nodes.filter(n => allowed.includes(n.node_id));
       }
 
-      const { data: histories } = await db
-        .from("mt5_history")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100);
-
-      const histByNode = {};
-      (histories || []).forEach(h => {
-        if (!histByNode[h.node_id]) histByNode[h.node_id] = [];
-        if (histByNode[h.node_id].length < 5) histByNode[h.node_id].push(h);
-      });
-
-      // Hitung Profit Season per akun unik (mengambil nilai terbaru/tertinggi bila 1 akun punya >1 baris)
-      const seasonByAccount = new Map();
+      const nodeToAccount = new Map();
+      const accountNumbers = new Set();
       filtered.forEach(n => {
         const key = getAccountKey(n);
-        const seasonVal = Number(n.profit_season) || 0;
-        const ts = new Date(n.updated_at || 0).getTime() || 0;
-        const prev = seasonByAccount.get(key);
-        if (!prev || ts >= prev.ts) {
-          seasonByAccount.set(key, { val: seasonVal, ts });
-        }
+        nodeToAccount.set(String(n.node_id), key);
+        const acc = String(n.account_number || "").trim();
+        if (acc) accountNumbers.add(acc);
       });
 
-      let activeCount = 0, totBal = 0, totEq = 0, totFlt = 0;
-      let totYest = 0, totToday = 0;
+      const allowedNodeIds = filtered.map(n => n.node_id);
+
+      // Histori trading (diambil lebih luas untuk akurasi Total Profit, tetap dibatasi 5 baris per kartu)
+      let histories = [];
+      if (allowedNodeIds.length > 0) {
+        const { data: histRows } = await db
+          .from("mt5_history")
+          .select("*")
+          .in("node_id", allowedNodeIds)
+          .order("created_at", { ascending: false })
+          .limit(5000);
+        if (histRows) histories = histRows;
+      }
+
+      const histByNode = {};
+      const historyProfitByAccount = new Map();
+      const historyCountByAccount = new Map();
+
+      histories.forEach(h => {
+        const nk = String(h.node_id);
+        if (!histByNode[nk]) histByNode[nk] = [];
+        if (histByNode[nk].length < 5) histByNode[nk].push(h);
+
+        const accKey = nodeToAccount.get(nk) || `NODE:${nk}`;
+        const pnl = Number(h.pnl) || 0;
+        historyProfitByAccount.set(accKey, (historyProfitByAccount.get(accKey) || 0) + pnl);
+        historyCountByAccount.set(accKey, (historyCountByAccount.get(accKey) || 0) + 1);
+      });
+
+      // Cashflow khusus (Deposit vs Withdrawal) per akun
+      const cashflowByAccount = new Map();
+      if (accountNumbers.size > 0) {
+        const { data: cfRows, error: errCf } = await db
+          .from("mt5_cashflow")
+          .select("account_number, tx_type, amount_idr")
+          .in("account_number", Array.from(accountNumbers))
+          .limit(5000);
+
+        if (!errCf && cfRows) {
+          cfRows.forEach(r => {
+            const acc = String(r.account_number || "").trim();
+            if (!acc) return;
+            const key = `ACC:${acc}`;
+            const cur = cashflowByAccount.get(key) || { deposit: 0, withdrawal: 0, count: 0 };
+            const amt = Math.abs(Number(r.amount_idr) || 0);
+            if (r.tx_type === "DEPOSIT") cur.deposit += amt;
+            else if (r.tx_type === "WITHDRAWAL") cur.withdrawal += amt;
+            cur.count += 1;
+            cashflowByAccount.set(key, cur);
+          });
+        }
+      }
+
+      // Deduplikasi Balance/Equity/Unrealized/Total Profit per akun unik
+      const accountState = new Map();
+      let activeCount = 0;
       let offlineIds = [];
       const nowMs = Date.now();
 
@@ -410,23 +480,67 @@
         if (isOnline) activeCount++;
         else offlineIds.push(n.node_id);
 
-        totBal    += Number(n.balance) || 0;
-        totEq     += Number(n.equity) || 0;
-        totFlt    += Number(n.floating) || 0;
-        totYest   += Number(n.profit_yesterday) || 0;
-        totToday  += Number(n.profit_today) || 0;
+        const key = getAccountKey(n);
+        const ts = new Date(n.updated_at || 0).getTime() || 0;
+        const prev = accountState.get(key);
+        if (!prev || ts >= prev.ts) {
+          accountState.set(key, {
+            ts,
+            balance: Number(n.balance) || 0,
+            equity: Number(n.equity) || 0,
+            floating: Number(n.floating) || 0,
+            yesterday: Number(n.profit_yesterday) || 0,
+            today: Number(n.profit_today) || 0,
+            seasonFallback: Number(n.profit_season) || 0
+          });
+        }
       });
 
-      let totSeason = 0;
-      seasonByAccount.forEach(entry => { totSeason += entry.val; });
+      let totBal = 0, totEq = 0, totFlt = 0, totYest = 0, totToday = 0, totProfit = 0;
+      let totDeposit = 0, totWithdrawal = 0;
+      const syncPendingByAccount = new Map();
 
-      document.getElementById("sum-active").textContent   = activeCount;
-      document.getElementById("sum-balance").textContent  = fmtRp(totBal);
-      document.getElementById("sum-equity").textContent   = fmtRp(totEq);
-      document.getElementById("sum-floating").textContent = fmtRp(totFlt);
-      document.getElementById("sum-yest").textContent     = fmtRp(totYest);
-      document.getElementById("sum-today").textContent    = fmtRp(totToday);
-      document.getElementById("sum-season").textContent   = fmtRp(totSeason);
+      accountState.forEach((st, key) => {
+        const hasHist = historyCountByAccount.has(key);
+        const totalProfitAcc = hasHist ? (historyProfitByAccount.get(key) || 0) : st.seasonFallback;
+
+        const cf = cashflowByAccount.get(key) || { deposit: 0, withdrawal: 0, count: 0 };
+        const expectedBalance = cf.deposit - cf.withdrawal + totalProfitAcc;
+        const diff = Math.abs(st.balance - expectedBalance);
+        const isSyncPending = cf.count === 0 || diff > 1000;
+
+        syncPendingByAccount.set(key, {
+          deposit: cf.deposit,
+          withdrawal: cf.withdrawal,
+          totalProfit: totalProfitAcc,
+          pending: isSyncPending
+        });
+
+        totBal        += st.balance;
+        totEq         += st.equity;
+        totFlt        += st.floating;
+        totYest       += st.yesterday;
+        totToday      += st.today;
+        totProfit     += totalProfitAcc;
+        totDeposit    += cf.deposit;
+        totWithdrawal += cf.withdrawal;
+      });
+
+      const netCashflow = totDeposit - totWithdrawal;
+
+      document.getElementById("sum-active").textContent       = activeCount;
+      document.getElementById("sum-balance").textContent      = fmtRp(totBal);
+      document.getElementById("sum-equity").textContent       = fmtRp(totEq);
+      document.getElementById("sum-floating").textContent     = fmtRp(totFlt);
+      document.getElementById("sum-yest").textContent         = fmtRp(totYest);
+      document.getElementById("sum-today").textContent        = fmtRp(totToday);
+      document.getElementById("sum-season").textContent       = fmtRp(totProfit);
+      document.getElementById("sum-deposit").textContent      = fmtRp(totDeposit);
+      document.getElementById("sum-withdrawal").textContent   = fmtRp(totWithdrawal > 0 ? -totWithdrawal : 0);
+
+      const netEl = document.getElementById("sum-net-cashflow");
+      netEl.textContent = fmtRp(netCashflow);
+      netEl.className = `stat-val ${colorClass(netCashflow)}`;
 
       const fltCard = document.getElementById("card-floating");
       fltCard.className = "stat-card";
@@ -453,14 +567,18 @@
       document.getElementById("expand-wrap").style.display = filtered.length > 0 ? "block" : "none";
 
       container.innerHTML = filtered.map(n => {
-        const accountSeason = seasonByAccount.get(getAccountKey(n))?.val ?? (Number(n.profit_season) || 0);
-        const rows = histByNode[n.node_id] || [];
+        const key = getAccountKey(n);
+        const accMeta = syncPendingByAccount.get(key) || {
+          deposit: 0, withdrawal: 0, totalProfit: Number(n.profit_season) || 0, pending: true
+        };
+
+        const rows = histByNode[String(n.node_id)] || [];
         let tbodyHtml = "";
         for (let i = 0; i < 5; i++) {
           const r = rows[i];
           if (r) {
             tbodyHtml += `
-              <tr>
+              <tr class="row-data">
                 <td>${r.pair}</td>
                 <td>${r.tgl}</td>
                 <td>${r.entry_time}</td>
@@ -471,7 +589,7 @@
                 <td class="${colorClass(r.pnl)}" style="font-weight:700;">${fmtRp(r.pnl)}</td>
               </tr>`;
           } else {
-            tbodyHtml += `<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+            tbodyHtml += `<tr class="row-empty"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
           }
         }
 
@@ -482,6 +600,7 @@
                 <div class="node-head">
                   <span class="node-id">MT5 ID ${n.node_id}</span>
                   <span class="${n._isOnline ? 'badge-online' : 'badge-offline'}">${n._isOnline ? 'Online' : 'Offline'}</span>
+                  ${accMeta.pending ? '<span class="badge-sync">Sync Pending</span>' : ''}
                 </div>
                 <div class="node-broker">${n.broker || '-'} #${n.account_number || '-'}</div>
               </div>
@@ -489,13 +608,18 @@
               <div class="metrics-row">
                 <div><div class="m-label">Balance</div><div class="m-val">${fmtRp(n.balance)}</div></div>
                 <div><div class="m-label">Equity</div><div class="m-val">${fmtRp(n.equity)}</div></div>
-                <div><div class="m-label">Floating</div><div class="m-val ${colorClass(n.floating)}">${fmtRp(n.floating)}</div></div>
+                <div><div class="m-label">Unrealized PnL</div><div class="m-val ${colorClass(n.floating)}">${fmtRp(n.floating)}</div></div>
               </div>
 
               <div class="metrics-row">
                 <div><div class="m-label">Profit Yesterday</div><div class="m-val ${colorClass(n.profit_yesterday)}">${fmtRp(n.profit_yesterday)}</div></div>
                 <div><div class="m-label">Profit Today</div><div class="m-val ${colorClass(n.profit_today)}">${fmtRp(n.profit_today)}</div></div>
-                <div><div class="m-label">Total Profit Season</div><div class="m-val ${colorClass(accountSeason)}">${fmtRp(accountSeason)}</div></div>
+                <div><div class="m-label">Total Profit</div><div class="m-val ${colorClass(accMeta.totalProfit)}">${fmtRp(accMeta.totalProfit)}</div></div>
+              </div>
+
+              <div class="metrics-row-2">
+                <div><div class="m-label">Deposit</div><div class="m-val text-green">${fmtRp(accMeta.deposit)}</div></div>
+                <div><div class="m-label">Withdrawal</div><div class="m-val text-red">${fmtRp(accMeta.withdrawal > 0 ? -accMeta.withdrawal : 0)}</div></div>
               </div>
 
               <div class="metrics-row-4">
