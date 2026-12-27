@@ -131,7 +131,7 @@
     tbody tr:nth-child(odd) { background: var(--table-row-1); }
     tbody tr:nth-child(even) { background: var(--table-row-2); }
 
-    /* EXPAND BUTTON */
+    /* SCROLL BOTTOM / TOP BUTTON */
     .expand-wrap { text-align: center; margin-top: 20px; }
     .btn-expand {
       width: 44px; height: 44px; border-radius: 50%; border: none;
@@ -242,26 +242,21 @@
     <!-- DAFTAR KARTU MT5 -->
     <div class="nodes-container" id="nodes-container"></div>
 
-    <!-- TOMBOL EXPAND -->
+    <!-- TOMBOL SCROLL KE PALING BAWAH / ATAS -->
     <div class="expand-wrap" id="expand-wrap" style="display:none;">
-      <button class="btn-expand" id="btn-expand" onclick="toggleExpand()" title="Tampilkan Semua MT5">&#9662;</button>
+      <button class="btn-expand" id="btn-expand" type="button" onclick="scrollEdge()" title="Scroll ke paling bawah" aria-label="Scroll ke paling bawah">&#9662;</button>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // KONFIGURASI SUPABASE (GANTI DENGAN URL & ANON KEY MILIK ANDA)
-    // =========================================================================
     const SUPABASE_URL      = "https://ensquougpkhcynmlmmhz.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_raum1xDNLZGli8DIViGD5w_ZhjQqHPd";
 
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let currentUser = null;
-    let showAllNodes = false;
     let refreshTimer = null;
 
-    // FORMAT RUPIAH
     function fmtRp(num) {
       const n = Number(num) || 0;
       const sign = n < 0 ? "-" : "";
@@ -275,7 +270,6 @@
       return "";
     }
 
-    // JAM UTC, WIB & SESI MARKET OTOMATIS
     function updateClocks() {
       const now = new Date();
       const utcH = String(now.getUTCHours()).padStart(2, '0');
@@ -296,7 +290,34 @@
       document.getElementById("trade-session").textContent = session;
     }
 
-    // PROSES LOGIN
+    function isAtBottom() {
+      return window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 80;
+    }
+
+    function syncScrollBtn() {
+      const btn = document.getElementById("btn-expand");
+      if (!btn) return;
+      const atBottom = isAtBottom();
+      btn.classList.toggle("rotated", atBottom);
+      const label = atBottom ? "Scroll ke paling atas" : "Scroll ke paling bawah";
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+    }
+
+    function scrollEdge() {
+      const targetTop = isAtBottom() ? 0 : document.documentElement.scrollHeight;
+      window.scrollTo({ top: targetTop, behavior: "smooth" });
+    }
+
+    window.addEventListener("scroll", syncScrollBtn, { passive: true });
+    window.addEventListener("resize", syncScrollBtn, { passive: true });
+
+    // Kunci akun agar Profit Season merepresentasikan total profit dalam 1 akun (hindari double-count antar node/EA)
+    function getAccountKey(node) {
+      const acc = String(node.account_number || "").trim();
+      return acc ? `ACC:${acc}` : `NODE:${node.node_id}`;
+    }
+
     document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const u = document.getElementById("username").value.trim();
@@ -337,13 +358,6 @@
       document.getElementById("login-screen").style.display = "flex";
     }
 
-    function toggleExpand() {
-      showAllNodes = !showAllNodes;
-      document.getElementById("btn-expand").classList.toggle("rotated", showAllNodes);
-      loadData();
-    }
-
-    // AMBIL DATA DARI SUPABASE
     async function loadData() {
       if (!currentUser) return;
 
@@ -354,14 +368,12 @@
 
       if (errNodes || !nodes) return;
 
-      // Filter berdasarkan allowed_nodes
       let filtered = nodes;
       if (currentUser.allowed_nodes && currentUser.allowed_nodes.toUpperCase() !== "ALL") {
         const allowed = currentUser.allowed_nodes.split(",").map(s => s.trim());
         filtered = nodes.filter(n => allowed.includes(n.node_id));
       }
 
-      // Ambil riwayat transaksi terbaru
       const { data: histories } = await db
         .from("mt5_history")
         .select("*")
@@ -374,15 +386,26 @@
         if (histByNode[h.node_id].length < 5) histByNode[h.node_id].push(h);
       });
 
-      // Hitung ringkasan global
+      // Hitung Profit Season per akun unik (mengambil nilai terbaru/tertinggi bila 1 akun punya >1 baris)
+      const seasonByAccount = new Map();
+      filtered.forEach(n => {
+        const key = getAccountKey(n);
+        const seasonVal = Number(n.profit_season) || 0;
+        const ts = new Date(n.updated_at || 0).getTime() || 0;
+        const prev = seasonByAccount.get(key);
+        if (!prev || ts >= prev.ts) {
+          seasonByAccount.set(key, { val: seasonVal, ts });
+        }
+      });
+
       let activeCount = 0, totBal = 0, totEq = 0, totFlt = 0;
-      let totYest = 0, totToday = 0, totSeason = 0;
+      let totYest = 0, totToday = 0;
       let offlineIds = [];
       const nowMs = Date.now();
 
       filtered.forEach(n => {
         const updatedMs = new Date(n.updated_at).getTime();
-        const isOnline = (nowMs - updatedMs) <= 60000; // Offline jika > 60 detik tidak kirim data
+        const isOnline = (nowMs - updatedMs) <= 60000;
         n._isOnline = isOnline;
         if (isOnline) activeCount++;
         else offlineIds.push(n.node_id);
@@ -392,18 +415,19 @@
         totFlt    += Number(n.floating) || 0;
         totYest   += Number(n.profit_yesterday) || 0;
         totToday  += Number(n.profit_today) || 0;
-        totSeason += Number(n.profit_season) || 0;
       });
 
-      document.getElementById("sum-active").textContent  = activeCount;
-      document.getElementById("sum-balance").textContent = fmtRp(totBal);
-      document.getElementById("sum-equity").textContent  = fmtRp(totEq);
-      document.getElementById("sum-floating").textContent = fmtRp(totFlt);
-      document.getElementById("sum-yest").textContent    = fmtRp(totYest);
-      document.getElementById("sum-today").textContent   = fmtRp(totToday);
-      document.getElementById("sum-season").textContent  = fmtRp(totSeason);
+      let totSeason = 0;
+      seasonByAccount.forEach(entry => { totSeason += entry.val; });
 
-      // Warna Dinamis TOTAL FLOATING
+      document.getElementById("sum-active").textContent   = activeCount;
+      document.getElementById("sum-balance").textContent  = fmtRp(totBal);
+      document.getElementById("sum-equity").textContent   = fmtRp(totEq);
+      document.getElementById("sum-floating").textContent = fmtRp(totFlt);
+      document.getElementById("sum-yest").textContent     = fmtRp(totYest);
+      document.getElementById("sum-today").textContent    = fmtRp(totToday);
+      document.getElementById("sum-season").textContent   = fmtRp(totSeason);
+
       const fltCard = document.getElementById("card-floating");
       fltCard.className = "stat-card";
       if (totFlt < 0 && totBal > 0 && Math.abs(totFlt) >= totBal * 0.10) {
@@ -416,7 +440,6 @@
         fltCard.classList.add("flt-neutral");
       }
 
-      // Heartbeat Check
       const hbEl = document.getElementById("sum-heartbeat");
       if (offlineIds.length > 0) {
         hbEl.className = "stat-val hb-off";
@@ -426,12 +449,11 @@
         hbEl.textContent = filtered.length > 0 ? "ALL ONLINE" : "NO DATA";
       }
 
-      // Render Kartu MT5
       const container = document.getElementById("nodes-container");
-      const visibleNodes = showAllNodes ? filtered : filtered.slice(0, 2);
-      document.getElementById("expand-wrap").style.display = filtered.length > 2 ? "block" : "none";
+      document.getElementById("expand-wrap").style.display = filtered.length > 0 ? "block" : "none";
 
-      container.innerHTML = visibleNodes.map(n => {
+      container.innerHTML = filtered.map(n => {
+        const accountSeason = seasonByAccount.get(getAccountKey(n))?.val ?? (Number(n.profit_season) || 0);
         const rows = histByNode[n.node_id] || [];
         let tbodyHtml = "";
         for (let i = 0; i < 5; i++) {
@@ -473,7 +495,7 @@
               <div class="metrics-row">
                 <div><div class="m-label">Profit Yesterday</div><div class="m-val ${colorClass(n.profit_yesterday)}">${fmtRp(n.profit_yesterday)}</div></div>
                 <div><div class="m-label">Profit Today</div><div class="m-val ${colorClass(n.profit_today)}">${fmtRp(n.profit_today)}</div></div>
-                <div><div class="m-label">Total Profit Season</div><div class="m-val ${colorClass(n.profit_season)}">${fmtRp(n.profit_season)}</div></div>
+                <div><div class="m-label">Total Profit Season</div><div class="m-val ${colorClass(accountSeason)}">${fmtRp(accountSeason)}</div></div>
               </div>
 
               <div class="metrics-row-4">
@@ -503,6 +525,8 @@
             </div>
           </div>`;
       }).join("");
+
+      syncScrollBtn();
     }
 
     function startDashboard() {
@@ -513,9 +537,9 @@
       loadData();
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = setInterval(loadData, 5000);
+      syncScrollBtn();
     }
 
-    // CEK SESI LOGIN SAAT HALAMAN DIBUKA
     const saved = localStorage.getItem("monstera_user");
     if (saved) {
       try {
