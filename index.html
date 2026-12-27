@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MonstErA MT5 Monitor</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --green: #22c55e; --red: #ef4444; --yellow: #eab308; --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    h1 { font-size: 18px; margin: 0; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+    .sum-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .sum-label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .sum-val { font-size: 16px; font-weight: 700; margin-top: 4px; }
+    .node-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .node-card.offline { border-color: var(--red); opacity: 0.85; }
+    .node-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .node-title { font-weight: 700; font-size: 15px; }
+    .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .badge.on { background: rgba(34,197,94,0.15); color: var(--green); }
+    .badge.off { background: rgba(239,68,68,0.2); color: var(--red); }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 12px; }
+    .lbl { color: var(--muted); font-size: 10px; }
+    .val { font-weight: 600; margin-top: 2px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+    #locked { text-align: center; padding: 50px 20px; display: none; }
+  </style>
+</head>
+<body>
+
+  <div id="locked">
+    <h2>🔒 Akses Ditolak</h2>
+    <p class="sub">Telegram ID Anda tidak terdaftar di whitelist dashboard ini.</p>
+    <p class="sub" id="detected-id"></p>
+  </div>
+
+  <div id="app">
+    <header>
+      <div>
+        <h1>MonstErA Monitor</h1>
+        <div class="sub" id="last-sync">Memuat data...</div>
+      </div>
+      <div class="badge on" id="online-count">0 / 0 ON</div>
+    </header>
+
+    <div class="summary">
+      <div class="sum-box">
+        <div class="sum-label">Total Balance</div>
+        <div class="sum-val" id="sum-balance">0</div>
+      </div>
+      <div class="sum-box">
+        <div class="sum-label">Total Equity</div>
+        <div class="sum-val" id="sum-equity">0</div>
+      </div>
+      <div class="sum-box">
+        <div class="sum-label">Total Floating</div>
+        <div class="sum-val" id="sum-floating">0</div>
+      </div>
+      <div class="sum-box">
+        <div class="sum-label">Total Open Layers</div>
+        <div class="sum-val" id="sum-layers">0</div>
+      </div>
+    </div>
+
+    <div id="nodes-container"></div>
+  </div>
+
+  <script>
+    // ================= KONFIGURASI =================
+    const SUPABASE_URL = "https://ensquougpkhcynmlmmhz.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_raum1xDNLZGli8DIViGD5w_ZhjQqHPd";
+    const ALLOWED_TG_IDS = [8633748175]; // Ganti dengan Telegram ID Anda (boleh lebih dari 1, pisah koma)
+    const ALLOW_BROWSER_TEST = true;    // Ubah ke false nanti jika ingin HANYA bisa dibuka di Telegram
+    const OFFLINE_TIMEOUT_SEC = 35;     // Dianggap OFFLINE jika > 35 detik tidak update
+    // ===============================================
+
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const tgUser = tg?.initDataUnsafe?.user;
+    if (tgUser && !ALLOWED_TG_IDS.includes(tgUser.id)) {
+      document.getElementById("app").style.display = "none";
+      document.getElementById("locked").style.display = "block";
+      document.getElementById("detected-id").innerText = "ID terdeteksi: " + tgUser.id;
+    } else if (!tgUser && !ALLOW_BROWSER_TEST) {
+      document.getElementById("app").style.display = "none";
+      document.getElementById("locked").style.display = "block";
+      document.getElementById("detected-id").innerText = "Harap buka melalui Telegram Bot.";
+    } else {
+      fetchNodes();
+      setInterval(fetchNodes, 5000);
+    }
+
+    function fmt(n) {
+      return Number(n || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function fetchNodes() {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/mt5_nodes?select=*&order=node_id.asc`, {
+          headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
+        });
+        const data = await res.json();
+        render(data);
+      } catch (e) {
+        document.getElementById("last-sync").innerText = "Gagal konek ke server";
+      }
+    }
+
+    function render(nodes) {
+      let totBal = 0, totEq = 0, totFlt = 0, totLay = 0, onlineCnt = 0;
+      const now = Date.now();
+      const container = document.getElementById("nodes-container");
+      container.innerHTML = "";
+
+      nodes.forEach(n => {
+        const diffSec = Math.max(0, Math.floor((now - new Date(n.updated_at).getTime()) / 1000));
+        const isOnline = diffSec <= OFFLINE_TIMEOUT_SEC;
+        if (isOnline) onlineCnt++;
+
+        totBal += Number(n.balance || 0);
+        totEq  += Number(n.equity || 0);
+        totFlt += Number(n.floating || 0);
+        totLay += Number(n.open_layers || 0);
+
+        const fltClass = n.floating >= 0 ? "pos" : "neg";
+        container.innerHTML += `
+          <div class="node-card ${isOnline ? "" : "offline"}">
+            <div class="node-head">
+              <div>
+                <div class="node-title">${n.node_id} <span class="sub">(${n.symbol})</span></div>
+                <div class="sub">${n.broker} • #${n.account_number}</div>
+              </div>
+              <span class="badge ${isOnline ? "on" : "off"}">${isOnline ? "ONLINE" : "OFFLINE"}</span>
+            </div>
+            <div class="grid">
+              <div><div class="lbl">Balance</div><div class="val">${fmt(n.balance)}</div></div>
+              <div><div class="lbl">Equity</div><div class="val">${fmt(n.equity)}</div></div>
+              <div><div class="lbl">Floating</div><div class="val ${fltClass}">${fmt(n.floating)}</div></div>
+            </div>
+            <div class="foot">
+              <span>Layers: <b>${n.open_layers}</b> • Algo: <b>${n.algo_enabled ? "ON" : "OFF"}</b></span>
+              <span>Update: ${diffSec} dtk lalu</span>
+            </div>
+          </div>`;
+      });
+
+      document.getElementById("online-count").innerText = `${onlineCnt} / ${nodes.length} ON`;
+      document.getElementById("sum-balance").innerText = fmt(totBal);
+      document.getElementById("sum-equity").innerText = fmt(totEq);
+      const sumFltEl = document.getElementById("sum-floating");
+      sumFltEl.innerText = fmt(totFlt);
+      sumFltEl.className = "sum-val " + (totFlt >= 0 ? "pos" : "neg");
+      document.getElementById("sum-layers").innerText = totLay;
+      document.getElementById("last-sync").innerText = "Sync: " + new Date().toLocaleTimeString("id-ID");
+    }
+  </script>
+</body>
+</html>
