@@ -106,7 +106,33 @@
       background: var(--card-dark); border: 1px solid var(--card-border);
       border-radius: 16px; padding: 18px 20px;
       display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: stretch;
+      cursor: grab; user-select: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
     }
+    .node-card:active { cursor: grabbing; }
+    .node-card.dragging {
+      opacity: 0.45;
+      border: 2px dashed var(--accent-yellow);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      transform: scale(0.99);
+    }
+    .drag-handle {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; color: var(--text-muted);
+      background: #0d1622; border: 1px solid var(--card-border);
+      padding: 2px 7px; border-radius: 6px; margin-left: auto;
+      cursor: grab;
+    }
+    .drag-handle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
+    .order-toolbar {
+      display: flex; justify-content: flex-end; align-items: center; gap: 10px;
+      margin-top: 12px; font-size: 12px; color: var(--text-muted);
+    }
+    .btn-reset-order {
+      background: transparent; border: 1px solid var(--card-border); color: var(--text-muted);
+      padding: 5px 10px; border-radius: 8px; font-size: 11px; cursor: pointer;
+    }
+    .btn-reset-order:hover { border-color: var(--accent-yellow); color: #fff; }
     .node-left { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
     .node-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .node-id { font-size: 20px; font-weight: 800; }
@@ -271,6 +297,12 @@
       </div>
     </div>
 
+    <!-- TOOLBAR URUTAN KARTU -->
+    <div class="order-toolbar" id="order-toolbar" style="display:none;">
+      <span>⋮⋮ Tahan &amp; geser kartu MT5 ke atas/bawah untuk mengubah urutan</span>
+      <button type="button" class="btn-reset-order" onclick="resetCardOrder()">Reset Urutan</button>
+    </div>
+
     <!-- DAFTAR KARTU MT5 -->
     <div class="nodes-container" id="nodes-container"></div>
 
@@ -288,6 +320,93 @@
 
     let currentUser = null;
     let refreshTimer = null;
+    let isDraggingCard = false;
+    let draggedCardEl = null;
+    const CARD_ORDER_KEY = "monstera_card_order_v1";
+
+    function getSavedCardOrder() {
+      try {
+        const raw = localStorage.getItem(CARD_ORDER_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr.map(String) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCardOrderFromDOM() {
+      const container = document.getElementById("nodes-container");
+      if (!container) return;
+      const order = Array.from(container.querySelectorAll(".node-card"))
+        .map(el => el.dataset.nodeId)
+        .filter(Boolean);
+      localStorage.setItem(CARD_ORDER_KEY, JSON.stringify(order));
+    }
+
+    function sortNodesBySavedOrder(list) {
+      const order = getSavedCardOrder();
+      if (order.length === 0) return list;
+      return [...list].sort((a, b) => {
+        const ia = order.indexOf(String(a.node_id));
+        const ib = order.indexOf(String(b.node_id));
+        return (ia === -1 ? 9999 : ia) - (ib === -1 ? 9999 : ib);
+      });
+    }
+
+    function resetCardOrder() {
+      localStorage.removeItem(CARD_ORDER_KEY);
+      loadData();
+    }
+
+    function getDragAfterElement(containerEl, y) {
+      const draggableElements = [
+        ...containerEl.querySelectorAll(".node-card:not(.dragging)")
+      ];
+      return draggableElements.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closest.offset) {
+          return { offset, element: child };
+        }
+        return closest;
+      }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    function initCardDragDrop() {
+      const container = document.getElementById("nodes-container");
+      if (!container || container.dataset.dndInit === "1") return;
+      container.dataset.dndInit = "1";
+
+      container.addEventListener("dragstart", (e) => {
+        const card = e.target.closest(".node-card");
+        if (!card) return;
+        isDraggingCard = true;
+        draggedCardEl = card;
+        requestAnimationFrame(() => card.classList.add("dragging"));
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", card.dataset.nodeId || "");
+      });
+
+      container.addEventListener("dragend", () => {
+        if (draggedCardEl) {
+          draggedCardEl.classList.remove("dragging");
+          draggedCardEl = null;
+        }
+        isDraggingCard = false;
+        saveCardOrderFromDOM();
+      });
+
+      container.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (!draggedCardEl) return;
+        const afterElement = getDragAfterElement(container, e.clientY);
+        if (afterElement == null) {
+          container.appendChild(draggedCardEl);
+        } else {
+          container.insertBefore(draggedCardEl, afterElement);
+        }
+      });
+    }
 
     function fmtRp(num) {
       const n = Number(num) || 0;
@@ -390,7 +509,7 @@
     }
 
     async function loadData() {
-      if (!currentUser) return;
+      if (!currentUser || isDraggingCard) return;
 
       const { data: nodes, error: errNodes } = await db
         .from("mt5_nodes")
@@ -564,9 +683,12 @@
       }
 
       const container = document.getElementById("nodes-container");
+      const toolbar = document.getElementById("order-toolbar");
+      if (toolbar) toolbar.style.display = filtered.length > 1 ? "flex" : "none";
       document.getElementById("expand-wrap").style.display = filtered.length > 0 ? "block" : "none";
 
-      container.innerHTML = filtered.map(n => {
+      const orderedNodes = sortNodesBySavedOrder(filtered);
+      container.innerHTML = orderedNodes.map(n => {
         const key = getAccountKey(n);
         const accMeta = syncPendingByAccount.get(key) || {
           deposit: 0, withdrawal: 0, totalProfit: Number(n.profit_season) || 0, pending: true
@@ -594,13 +716,14 @@
         }
 
         return `
-          <div class="node-card">
+          <div class="node-card" draggable="true" data-node-id="${n.node_id}">
             <div class="node-left">
               <div>
                 <div class="node-head">
                   <span class="node-id">MT5 ID ${n.node_id}</span>
                   <span class="${n._isOnline ? 'badge-online' : 'badge-offline'}">${n._isOnline ? 'Online' : 'Offline'}</span>
                   ${accMeta.pending ? '<span class="badge-sync">Sync Pending</span>' : ''}
+                  <span class="drag-handle" title="Geser kartu">⋮⋮</span>
                 </div>
                 <div class="node-broker">${n.broker || '-'} #${n.account_number || '-'}</div>
               </div>
@@ -656,6 +779,7 @@
     function startDashboard() {
       document.getElementById("login-screen").style.display = "none";
       document.getElementById("dashboard-screen").style.display = "block";
+      initCardDragDrop();
       updateClocks();
       setInterval(updateClocks, 1000);
       loadData();
