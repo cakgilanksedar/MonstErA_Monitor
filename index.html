@@ -246,7 +246,7 @@
     </div>
 
     <!-- BARIS 2 -->
-    <div class="grid-3">
+    <div class="grid-2" style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:12px;">
       <div class="stat-card card-purple">
         <div class="stat-label">PROFIT YESTERDAY</div>
         <div class="stat-val" id="sum-yest">Rp 0</div>
@@ -254,10 +254,6 @@
       <div class="stat-card card-green">
         <div class="stat-label">PROFIT TODAY</div>
         <div class="stat-val" id="sum-today">Rp 0</div>
-      </div>
-      <div class="stat-card card-orange">
-        <div class="stat-label">TOTAL PROFIT</div>
-        <div class="stat-val" id="sum-season">Rp 0</div>
       </div>
     </div>
 
@@ -653,7 +649,6 @@
       document.getElementById("sum-floating").textContent     = fmtRp(totFlt);
       document.getElementById("sum-yest").textContent         = fmtRp(totYest);
       document.getElementById("sum-today").textContent        = fmtRp(totToday);
-      document.getElementById("sum-season").textContent       = fmtRp(totProfit);
       document.getElementById("sum-deposit").textContent      = fmtRp(totDeposit);
       document.getElementById("sum-withdrawal").textContent   = fmtRp(totWithdrawal > 0 ? -totWithdrawal : 0);
 
@@ -734,10 +729,9 @@
                 <div><div class="m-label">Unrealized PnL</div><div class="m-val ${colorClass(n.floating)}">${fmtRp(n.floating)}</div></div>
               </div>
 
-              <div class="metrics-row">
+              <div class="metrics-row-2">
                 <div><div class="m-label">Profit Yesterday</div><div class="m-val ${colorClass(n.profit_yesterday)}">${fmtRp(n.profit_yesterday)}</div></div>
                 <div><div class="m-label">Profit Today</div><div class="m-val ${colorClass(n.profit_today)}">${fmtRp(n.profit_today)}</div></div>
-                <div><div class="m-label">Total Profit</div><div class="m-val ${colorClass(accMeta.totalProfit)}">${fmtRp(accMeta.totalProfit)}</div></div>
               </div>
 
               <div class="metrics-row-2">
