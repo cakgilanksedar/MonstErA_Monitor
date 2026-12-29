@@ -136,6 +136,69 @@
     }
     .btn-term:hover { background: var(--neon-green); color: var(--bg-void); }
 
+
+    /* LIVE PRICE TICKER BANNER */
+    .ticker-wrap {
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid var(--border-dim);
+      background: rgba(3, 9, 6, 0.96);
+      margin-bottom: 12px;
+      white-space: nowrap;
+      position: relative;
+    }
+    .ticker-wrap::before, .ticker-wrap::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 36px;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .ticker-wrap::before {
+      left: 0;
+      background: linear-gradient(to right, #030906, transparent);
+    }
+    .ticker-wrap::after {
+      right: 0;
+      background: linear-gradient(to left, #030906, transparent);
+    }
+    .ticker-track {
+      display: inline-block;
+      padding: 6px 0;
+      animation: tickerScroll 28s linear infinite;
+    }
+    .ticker-wrap:hover .ticker-track {
+      animation-play-state: paused;
+    }
+    .ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: 28px;
+      font-size: 11px;
+      color: var(--text-main);
+    }
+    .ticker-sym {
+      color: var(--neon-green);
+      font-weight: 700;
+    }
+    .ticker-price {
+      color: #fff;
+      font-weight: 700;
+    }
+    .ticker-chg-up { color: var(--neon-green); }
+    .ticker-chg-dn { color: var(--neon-red); }
+    .ticker-sep {
+      color: var(--border-dim);
+      margin-left: 14px;
+    }
+    @keyframes tickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
     /* NEWS WARNING BANNER (30 MIN BEFORE HIGH-MED) */
     .news-banner {
       display: none;
@@ -185,7 +248,7 @@
       text-transform: uppercase;
     }
     .kpi-val {
-      font-size: 16px;
+      font-size: 14.5px;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       color: var(--neon-green);
@@ -344,6 +407,15 @@
         </div>
       </div>
 
+      <!-- LIVE PRICE TICKER BANNER (AUTO + DEFAULT XAUUSD / BTCUSD / USTEC) -->
+      <div class="ticker-wrap" title="Hover untuk pause | Otomatis menampilkan XAUUSD, BTCUSD, USTEC/NAS100 & pair aktif">
+        <div class="ticker-track" id="price-ticker-track">
+          <span class="ticker-item"><span class="ticker-sym">XAUUSD</span> <span class="ticker-price">MEMUAT...</span></span>
+          <span class="ticker-item"><span class="ticker-sym">BTCUSD</span> <span class="ticker-price">MEMUAT...</span></span>
+          <span class="ticker-item"><span class="ticker-sym">USTEC / NAS100</span> <span class="ticker-price">MEMUAT...</span></span>
+        </div>
+      </div>
+
       <!-- NEWS WARNING BANNER (30 MENIT MENJELANG HIGH/MED) -->
       <div class="news-banner" id="news-banner">
         <span id="news-banner-text">[NEWS RADAR] SCANNING HIGH/MEDIUM IMPACT...</span>
@@ -394,11 +466,11 @@
     <div class="charts-grid">
       <div class="chart-card">
         <div class="sec-head">
-          <span>SERVER PNL COMPOSITION [PIE]</span>
+          <span>SERVER PNL COMPOSITION [%] // TODAY</span>
           <span id="pie-total-label">Rp 0</span>
         </div>
-        <div class="chart-canvas-wrap">
-          <canvas id="pieChart"></canvas>
+        <div id="pnl-composition-list" style="display:flex;flex-direction:column;gap:10px;padding-top:4px;overflow-y:auto;flex:1;">
+          <div style="color:var(--text-dim);font-size:11px;">MENUNGGU DATA KOMPOSISI HARI INI...</div>
         </div>
       </div>
 
@@ -498,7 +570,6 @@
     let sortField = "created_at";
     let sortAsc = false;
 
-    let pieChart = null;
     let lineChart = null;
     const hourlySeries = [];
     const ALIAS_KEY = "monstera_node_aliases_v1";
@@ -562,6 +633,101 @@
       loadData();
     }
 
+
+    // ================= LIVE PRICE TICKER (DEFAULT + ACTIVE PAIRS) =================
+    const tickerPrices = new Map([
+      ["XAUUSD", { label: "XAUUSD", price: "-", chg: 0 }],
+      ["BTCUSD", { label: "BTCUSD", price: "-", chg: 0 }],
+      ["USTEC",  { label: "USTEC/NAS100", price: "-", chg: 0 }]
+    ]);
+
+    function normalizeBasePair(sym) {
+      return String(sym || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    }
+
+    function getTrackedTickerSymbols() {
+      const defaults = ["XAUUSD", "BTCUSD", "USTEC"];
+      const activePairs = Array.from(new Set(
+        latestNodes.map(n => normalizeBasePair(n.symbol)).filter(Boolean)
+      ));
+      const extra = activePairs.filter(p =>
+        !p.includes("XAUUSD") && !p.includes("BTCUSD") && !p.includes("USTEC") && !p.includes("NAS100")
+      );
+      return [...defaults, ...extra];
+    }
+
+    function renderPriceTicker() {
+      const track = document.getElementById("price-ticker-track");
+      if (!track) return;
+      const syms = getTrackedTickerSymbols();
+      const itemsHtml = syms.map(sym => {
+        const entry = tickerPrices.get(sym) || { label: sym, price: "ACTIVE", chg: 0 };
+        const chgVal = Number(entry.chg) || 0;
+        const chgCls = chgVal >= 0 ? "ticker-chg-up" : "ticker-chg-dn";
+        const chgStr = (chgVal >= 0 ? "+" : "") + chgVal.toFixed(2) + "%";
+        return `
+          <span class="ticker-item">
+            <span class="ticker-sym">${entry.label}</span>
+            <span class="ticker-price">${entry.price}</span>
+            ${entry.price !== "-" && entry.price !== "ACTIVE" ? `<span class="${chgCls}">${chgStr}</span>` : ""}
+            <span class="ticker-sep">//</span>
+          </span>`;
+      }).join("");
+      // Gandakan isi agar animasi scroll berjalan mulus tanpa jeda
+      track.innerHTML = itemsHtml + itemsHtml;
+    }
+
+    async function fetchLiveTickerPrices() {
+      // 1. BTCUSD via Binance public REST (cepat, gratis, tanpa API key)
+      try {
+        const r = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT");
+        if (r.ok) {
+          const d = await r.json();
+          const p = Number(d.lastPrice);
+          const chg = Number(d.priceChangePercent);
+          tickerPrices.set("BTCUSD", {
+            label: "BTCUSD",
+            price: "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            chg
+          });
+        }
+      } catch (e) {}
+
+      // 2. XAUUSD via CoinGecko PAXG (proxy spot emas 1:1, gratis & CORS-friendly)
+      try {
+        const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd&include_24hr_change=true");
+        if (r.ok) {
+          const d = await r.json();
+          const pg = d["pax-gold"];
+          if (pg && pg.usd) {
+            tickerPrices.set("XAUUSD", {
+              label: "XAUUSD (SPOT)",
+              price: "$" + Number(pg.usd).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              chg: Number(pg.usd_24h_change) || 0
+            });
+          }
+        }
+      } catch (e) {}
+
+      // 3. USTEC/NAS100: jika broker tidak expose CORS publik, tetap tampilkan slot live dari EA/node jika ada
+      const nasNode = latestNodes.find(n => /USTEC|NAS100|NDX/i.test(String(n.symbol || "")));
+      if (nasNode && nasNode.symbol) {
+        tickerPrices.set("USTEC", {
+          label: "USTEC/NAS100",
+          price: "PAIR AKTIF",
+          chg: 0
+        });
+      } else {
+        tickerPrices.set("USTEC", {
+          label: "USTEC/NAS100",
+          price: "STANDBY",
+          chg: 0
+        });
+      }
+
+      renderPriceTicker();
+    }
+
     const NEWS_SCHEDULE_UTC = [
       { currency: "USD", impact: "HIGH",   title: "NFP / Non-Farm Payrolls", hour: 13, minute: 30 },
       { currency: "USD", impact: "HIGH",   title: "CPI Inflation Rate",      hour: 13, minute: 30 },
@@ -619,12 +785,14 @@
       const now = new Date();
       const utcH = String(now.getUTCHours()).padStart(2, "0");
       const utcM = String(now.getUTCMinutes()).padStart(2, "0");
-      document.getElementById("clock-utc").textContent = `${utcH}.${utcM}`;
+      const utcS = String(now.getUTCSeconds()).padStart(2, "0");
+      document.getElementById("clock-utc").textContent = `${utcH}:${utcM}:${utcS}`;
 
       const wibDate = new Date(now.getTime() + 7 * 3600 * 1000);
       const wibH = String(wibDate.getUTCHours()).padStart(2, "0");
       const wibM = String(wibDate.getUTCMinutes()).padStart(2, "0");
-      document.getElementById("clock-wib").textContent = `${wibH}.${wibM}`;
+      const wibS = String(wibDate.getUTCSeconds()).padStart(2, "0");
+      document.getElementById("clock-wib").textContent = `${wibH}:${wibM}:${wibS}`;
 
       const h = now.getUTCHours();
       let session = "ASIA";
@@ -639,70 +807,6 @@
     }
 
     function initCharts() {
-      const pieCtx = document.getElementById("pieChart").getContext("2d");
-      pieChart = new Chart(pieCtx, {
-        type: "doughnut",
-        data: {
-          labels: [],
-          datasets: [{
-            data: [],
-            backgroundColor: [
-              "rgba(24, 255, 136, 0.34)",
-              "rgba(16, 185, 129, 0.28)",
-              "rgba(5, 150, 105, 0.30)",
-              "rgba(52, 211, 153, 0.22)",
-              "rgba(255, 184, 0, 0.24)",
-              "rgba(0, 229, 255, 0.20)"
-            ],
-            borderColor: [
-              "#18ff88",
-              "#10b981",
-              "#34d399",
-              "#6ee7b7",
-              "#ffb800",
-              "#00e5ff"
-            ],
-            borderWidth: 1.5,
-            hoverOffset: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: "54%",
-          plugins: {
-            legend: {
-              position: "right",
-              labels: {
-                color: "#b7f7d2",
-                boxWidth: 12,
-                boxHeight: 12,
-                padding: 12,
-                font: { family: "JetBrains Mono, Consolas, monospace", size: 11 }
-              }
-            },
-            tooltip: {
-              backgroundColor: "#030906",
-              borderColor: "#18ff88",
-              borderWidth: 1,
-              titleColor: "#18ff88",
-              bodyColor: "#b7f7d2",
-              titleFont: { family: "JetBrains Mono, Consolas, monospace", size: 11 },
-              bodyFont: { family: "JetBrains Mono, Consolas, monospace", size: 11 },
-              callbacks: {
-                label: (ctx) => {
-                  const val = Number(ctx.raw) || 0;
-                  const arr = ctx.dataset.data || [];
-                  const sum = arr.reduce((a, b) => a + (Number(b) || 0), 0);
-                  const pct = sum > 0 ? ((val / sum) * 100).toFixed(1) : "0.0";
-                  return ` ${fmtRp(val)} (${pct}%)`;
-                }
-              }
-            }
-          }
-        }
-      });
-
       const lineCtx = document.getElementById("profitLineChart").getContext("2d");
       lineChart = new Chart(lineCtx, {
         type: "line",
@@ -735,7 +839,7 @@
     }
 
     function updateCharts(nodes, histories) {
-      if (!pieChart || !lineChart) return;
+      if (!lineChart) return;
 
       const todayHist = histories.filter(isTodayRow);
       const pnlByNode = new Map();
@@ -751,14 +855,35 @@
         });
       }
 
-      const labels = Array.from(pnlByNode.keys()).map(id => getNodeLabel(id));
-      const vals   = Array.from(pnlByNode.values());
-      const totalPie = vals.reduce((a, b) => a + b, 0);
-
-      pieChart.data.labels = labels;
-      pieChart.data.datasets[0].data = vals;
-      pieChart.update("none");
+      const entries = Array.from(pnlByNode.entries()).sort((a, b) => b[1] - a[1]);
+      const totalPie = entries.reduce((a, [, v]) => a + v, 0);
       document.getElementById("pie-total-label").textContent = fmtRp(totalPie);
+
+      const compEl = document.getElementById("pnl-composition-list");
+      if (compEl) {
+        if (entries.length === 0 || totalPie <= 0) {
+          compEl.innerHTML = `<div style="color:var(--text-dim);font-size:11px;">BELUM ADA PROFIT POSITIF HARI INI (UTC+0).</div>`;
+        } else {
+          const colors = ["#18ff88", "#10b981", "#34d399", "#ffb800", "#00e5ff", "#6ee7b7"];
+          compEl.innerHTML = entries.map(([nid, val], idx) => {
+            const pct = ((val / totalPie) * 100).toFixed(1);
+            const clr = colors[idx % colors.length];
+            return `
+              <div style="border-bottom:1px solid rgba(19,59,40,0.55);padding-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
+                  <span style="color:${clr};font-weight:700;">● ${getNodeLabel(nid)}</span>
+                  <span style="color:#fff;font-weight:700;">${pct}%</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:10px;color:var(--text-dim);">
+                  <div style="flex:1;height:5px;background:#030906;border:1px solid var(--border-dim);margin-right:10px;overflow:hidden;">
+                    <div style="width:${Math.min(100, Number(pct))}%;height:100%;background:${clr};"></div>
+                  </div>
+                  <span>${fmtRp(val)}</span>
+                </div>
+              </div>`;
+          }).join("");
+        }
+      }
 
       const bucketMap = new Map();
       todayHist.slice().reverse().forEach(h => {
@@ -984,6 +1109,8 @@
       updateClocks();
       setInterval(updateClocks, 1000);
       loadData();
+      fetchLiveTickerPrices();
+      setInterval(fetchLiveTickerPrices, 15000);
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = setInterval(loadData, 5000);
     }
