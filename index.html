@@ -430,6 +430,7 @@
           <input type="text" id="filter-pair" placeholder="XAUUSDm / BTC..." oninput="renderTable()" />
         </div>
         <div class="filter-group">
+          <button class="btn-term" type="button" onclick="openAliasModal()">RENAME NODE</button>
           <button class="btn-term" type="button" onclick="loadData()">FORCE SYNC</button>
         </div>
       </div>
@@ -472,6 +473,66 @@
     let pieChart = null;
     let lineChart = null;
     const hourlySeries = [];
+    const ALIAS_KEY = "monstera_node_aliases_v1";
+
+    function getNodeAliases() {
+      try {
+        const raw = localStorage.getItem(ALIAS_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === "object") ? obj : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function getNodeLabel(nodeId) {
+      const id = String(nodeId || "-");
+      const aliases = getNodeAliases();
+      const custom = (aliases[id] || "").trim();
+      return custom ? `${custom} [${id}]` : id;
+    }
+
+    function openAliasModal() {
+      const modal = document.getElementById("alias-modal");
+      const listEl = document.getElementById("alias-list");
+      const aliases = getNodeAliases();
+      const ids = Array.from(new Set([
+        ...latestNodes.map(n => String(n.node_id)),
+        ...allHistoryRows.map(r => String(r.node_id))
+      ])).filter(Boolean);
+
+      listEl.innerHTML = ids.map(id => `
+        <div style="display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;">
+          <span style="color:#18ff88;font-size:12px;">${id}</span>
+          <input type="text" data-alias-id="${id}" value="${(aliases[id] || '').replace(/"/g, '&quot;')}"
+                 placeholder="Nama server (mis. E7BB_XAU)"
+                 style="background:#030906;border:1px solid #133b28;color:#b7f7d2;padding:6px 8px;font-size:12px;outline:none;" />
+        </div>
+      `).join("") || `<div style="color:#4e8c6a;font-size:11px;">Belum ada Node terdeteksi.</div>`;
+      modal.style.display = "flex";
+    }
+
+    function closeAliasModal() {
+      document.getElementById("alias-modal").style.display = "none";
+    }
+
+    function saveAliases() {
+      const inputs = document.querySelectorAll("#alias-list input[data-alias-id]");
+      const next = {};
+      inputs.forEach(inp => {
+        const val = inp.value.trim();
+        if (val) next[inp.dataset.aliasId] = val;
+      });
+      localStorage.setItem(ALIAS_KEY, JSON.stringify(next));
+      closeAliasModal();
+      loadData();
+    }
+
+    function resetAliases() {
+      localStorage.removeItem(ALIAS_KEY);
+      closeAliasModal();
+      loadData();
+    }
 
     const NEWS_SCHEDULE_UTC = [
       { currency: "USD", impact: "HIGH",   title: "NFP / Non-Farm Payrolls", hour: 13, minute: 30 },
@@ -552,23 +613,63 @@
     function initCharts() {
       const pieCtx = document.getElementById("pieChart").getContext("2d");
       pieChart = new Chart(pieCtx, {
-        type: "pie",
+        type: "doughnut",
         data: {
           labels: [],
           datasets: [{
             data: [],
-            backgroundColor: ["#18ff88", "#00e5ff", "#ffb800", "#7c4dff", "#ff3b5c", "#64ffda"],
-            borderColor: "#030906",
-            borderWidth: 2
+            backgroundColor: [
+              "rgba(24, 255, 136, 0.34)",
+              "rgba(16, 185, 129, 0.28)",
+              "rgba(5, 150, 105, 0.30)",
+              "rgba(52, 211, 153, 0.22)",
+              "rgba(255, 184, 0, 0.24)",
+              "rgba(0, 229, 255, 0.20)"
+            ],
+            borderColor: [
+              "#18ff88",
+              "#10b981",
+              "#34d399",
+              "#6ee7b7",
+              "#ffb800",
+              "#00e5ff"
+            ],
+            borderWidth: 1.5,
+            hoverOffset: 6
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          cutout: "54%",
           plugins: {
             legend: {
               position: "right",
-              labels: { color: "#b7f7d2", font: { family: "Consolas", size: 11 } }
+              labels: {
+                color: "#b7f7d2",
+                boxWidth: 12,
+                boxHeight: 12,
+                padding: 12,
+                font: { family: "JetBrains Mono, Consolas, monospace", size: 11 }
+              }
+            },
+            tooltip: {
+              backgroundColor: "#030906",
+              borderColor: "#18ff88",
+              borderWidth: 1,
+              titleColor: "#18ff88",
+              bodyColor: "#b7f7d2",
+              titleFont: { family: "JetBrains Mono, Consolas, monospace", size: 11 },
+              bodyFont: { family: "JetBrains Mono, Consolas, monospace", size: 11 },
+              callbacks: {
+                label: (ctx) => {
+                  const val = Number(ctx.raw) || 0;
+                  const arr = ctx.dataset.data || [];
+                  const sum = arr.reduce((a, b) => a + (Number(b) || 0), 0);
+                  const pct = sum > 0 ? ((val / sum) * 100).toFixed(1) : "0.0";
+                  return ` ${fmtRp(val)} (${pct}%)`;
+                }
+              }
             }
           }
         }
@@ -621,7 +722,7 @@
         });
       }
 
-      const labels = Array.from(pnlByNode.keys());
+      const labels = Array.from(pnlByNode.keys()).map(id => getNodeLabel(id));
       const vals   = Array.from(pnlByNode.values());
       const totalPie = vals.reduce((a, b) => a + b, 0);
 
@@ -702,7 +803,7 @@
         return `
           <tr>
             <td style="font-weight:700;color:#fff;">${r.pair || "-"}</td>
-            <td><span class="node-tag">${r.node_id || "-"}</span></td>
+            <td><span class="node-tag">${getNodeLabel(r.node_id)}</span></td>
             <td>${r.tgl || "-"}</td>
             <td>${r.entry_time || "-"}</td>
             <td class="ctr">${r.layers ?? 0}</td>
@@ -791,7 +892,7 @@
       const curSel = filterSel.value;
       const nodeIds = Array.from(new Set(filteredNodes.map(n => String(n.node_id))));
       filterSel.innerHTML = `<option value="ALL">ALL NODES</option>` +
-        nodeIds.map(id => `<option value="${id}">${id}</option>`).join("");
+        nodeIds.map(id => `<option value="${id}">${getNodeLabel(id)}</option>`).join("");
       if (nodeIds.includes(curSel)) filterSel.value = curSel;
 
       let histories = [];
@@ -866,5 +967,21 @@
       }
     }
   </script>
+
+  <!-- MODAL RENAME NODE ALIAS -->
+  <div id="alias-modal" style="display:none;position:fixed;inset:0;background:rgba(3,9,6,0.85);z-index:999;align-items:center;justify-content:center;padding:16px;">
+    <div style="width:100%;max-width:460px;background:#07140e;border:1px solid #18ff88;padding:18px;box-shadow:0 0 24px rgba(24,255,136,0.2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #133b28;padding-bottom:8px;margin-bottom:12px;">
+        <span style="color:#18ff88;font-size:12px;font-weight:700;">NODE ALIAS CONFIG // DISPLAY LABEL</span>
+        <button type="button" class="btn-term" onclick="closeAliasModal()">X</button>
+      </div>
+      <p style="font-size:11px;color:#4e8c6a;margin-bottom:12px;">Ubah label tampilan Node ID (misal: bac880 -> XAU_GILANG). Tidak mengubah ID asli di Supabase/EA.</p>
+      <div id="alias-list" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;margin-bottom:14px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn-term" onclick="resetAliases()">RESET</button>
+        <button type="button" class="btn-term" onclick="saveAliases()">SAVE ALIAS</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
