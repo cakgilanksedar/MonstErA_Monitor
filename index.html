@@ -1,987 +1,111 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MonstErA Monitoring // Hacker Terminal V1.2</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <style>
-    :root {
-      --bg-void: #030906;
-      --bg-panel: #07140e;
-      --bg-panel-2: #0a1d14;
-      --border-dim: #133b28;
-      --border-glow: #18ff88;
-      --text-main: #b7f7d2;
-      --text-dim: #4e8c6a;
-      --neon-green: #18ff88;
-      --neon-amber: #ffb800;
-      --neon-red: #ff3b5c;
-      --neon-cyan: #00e5ff;
-    }
+with open("index_terminal.html", "r", encoding="utf-8") as f:
+    html = f.read()
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
-    }
-
-    body {
-      background:
-        radial-gradient(circle at 50% 0%, rgba(24, 255, 136, 0.08), transparent 55%),
-        repeating-linear-gradient(
-          to bottom,
-          rgba(24, 255, 136, 0.025) 0px,
-          rgba(24, 255, 136, 0.025) 1px,
-          transparent 1px,
-          transparent 3px
-        ),
-        var(--bg-void);
-      color: var(--text-main);
-      min-height: 100vh;
-      padding: 16px 20px 44px;
-    }
-
-    /* ================= LOGIN SCREEN ================= */
-    #login-screen {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 88vh;
-    }
-    .login-box {
-      width: 100%;
-      max-width: 400px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border-glow);
-      box-shadow: 0 0 28px rgba(24, 255, 136, 0.14);
-      padding: 28px 24px;
-      text-align: center;
-    }
-    .login-box img { max-height: 54px; margin-bottom: 12px; }
-    .login-box h2 { color: var(--neon-green); font-size: 18px; letter-spacing: 1px; margin-bottom: 4px; }
-    .login-box p { color: var(--text-dim); font-size: 11px; margin-bottom: 20px; }
-    .login-box input {
-      width: 100%;
-      padding: 11px 12px;
-      margin-bottom: 10px;
-      background: var(--bg-void);
-      border: 1px solid var(--border-dim);
-      color: var(--neon-green);
-      font-size: 13px;
-      outline: none;
-    }
-    .login-box input:focus { border-color: var(--neon-green); }
-    .login-box button {
-      width: 100%;
-      padding: 11px;
-      background: rgba(24, 255, 136, 0.14);
-      border: 1px solid var(--neon-green);
-      color: var(--neon-green);
-      font-weight: 700;
-      letter-spacing: 1px;
-      cursor: pointer;
-    }
-    .login-box button:hover { background: var(--neon-green); color: var(--bg-void); }
-    #login-error { color: var(--neon-red); font-size: 12px; margin-top: 10px; min-height: 16px; }
-
-    /* ================= TERMINAL SHELL ================= */
-    #dashboard-screen { display: none; max-width: 1480px; margin: 0 auto; }
-
-    .term-frame {
-      border: 1px solid var(--border-dim);
-      background: rgba(7, 20, 14, 0.92);
-      padding: 14px 16px;
-      margin-bottom: 12px;
-      position: relative;
-    }
-
-    .top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      border-bottom: 1px solid var(--border-dim);
-      padding-bottom: 10px;
-      margin-bottom: 12px;
-    }
-    .brand-title h1 {
-      font-size: 22px;
-      color: var(--neon-green);
-      letter-spacing: 1.5px;
-      text-shadow: 0 0 12px rgba(24, 255, 136, 0.35);
-    }
-    .brand-sub {
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-top: 3px;
-    }
-    .header-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .header-right img { height: 42px; object-fit: contain; }
-    .btn-term {
-      background: transparent;
-      border: 1px solid var(--border-glow);
-      color: var(--neon-green);
-      padding: 6px 12px;
-      font-size: 11px;
-      cursor: pointer;
-      letter-spacing: 0.8px;
-    }
-    .btn-term:hover { background: var(--neon-green); color: var(--bg-void); }
-
-    /* NEWS WARNING BANNER (30 MIN BEFORE HIGH-MED) */
-    .news-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding: 9px 14px;
-      margin-bottom: 12px;
-      border: 1px solid var(--neon-amber);
-      background: rgba(255, 184, 0, 0.12);
-      color: var(--neon-amber);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-    }
-    .news-banner.critical {
-      border-color: var(--neon-red);
-      background: rgba(255, 59, 92, 0.16);
-      color: #ff8fa3;
-      animation: pulseWarn 1.2s infinite;
-    }
-    @keyframes pulseWarn {
-      0%, 100% { box-shadow: 0 0 0 rgba(255, 59, 92, 0); }
-      50% { box-shadow: 0 0 14px rgba(255, 59, 92, 0.45); }
-    }
-
-    /* KPI HEADER STRIP (ONLY 7 REQUESTED METRICS) */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 10px;
-    }
-    .kpi-box {
-      background: var(--bg-void);
-      border: 1px solid var(--border-dim);
-      padding: 10px 12px;
-      min-height: 74px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .kpi-label {
-      font-size: 10px;
-      color: var(--text-dim);
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-    }
-    .kpi-val {
-      font-size: 16px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      color: var(--neon-green);
-      margin-top: 4px;
-    }
-    .kpi-sub {
-      font-size: 10px;
-      color: var(--text-dim);
-      margin-top: 2px;
-    }
-    .flt-minus { border-color: var(--neon-amber); color: var(--neon-amber) !important; }
-    .flt-danger { border-color: var(--neon-red); color: var(--neon-red) !important; }
-    .text-green { color: var(--neon-green) !important; }
-    .text-red { color: var(--neon-red) !important; }
-    .text-amber { color: var(--neon-amber) !important; }
-
-    /* CHARTS ROW */
-    .charts-grid {
-      display: grid;
-      grid-template-columns: 420px 1fr;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-    .chart-card {
-      border: 1px solid var(--border-dim);
-      background: var(--bg-panel);
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      min-height: 290px;
-    }
-    .sec-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      color: var(--neon-green);
-      letter-spacing: 1px;
-      border-bottom: 1px solid var(--border-dim);
-      padding-bottom: 6px;
-      margin-bottom: 10px;
-    }
-    .chart-canvas-wrap {
-      position: relative;
-      flex: 1;
-      min-height: 220px;
-    }
-
-    /* TABLE FILTER & CONTROLS */
-    .table-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 10px;
-      font-size: 11px;
-      color: var(--text-dim);
-    }
-    .filter-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .filter-group select, .filter-group input {
-      background: var(--bg-void);
-      border: 1px solid var(--border-dim);
-      color: var(--text-main);
-      padding: 5px 9px;
-      font-size: 11px;
-      outline: none;
-    }
-
-    /* SINGLE UNIFIED TRANSACTION TABLE */
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid var(--border-dim);
-      background: var(--bg-void);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-    }
-    thead th {
-      background: var(--bg-panel-2);
-      color: var(--neon-green);
-      text-align: left;
-      padding: 9px 10px;
-      font-size: 11px;
-      letter-spacing: 0.7px;
-      border-bottom: 1px solid var(--border-glow);
-      white-space: nowrap;
-      cursor: pointer;
-      user-select: none;
-    }
-    thead th.num, tbody td.num { text-align: right; }
-    thead th.ctr, tbody td.ctr { text-align: center; }
-    tbody td {
-      padding: 8px 10px;
-      border-bottom: 1px solid rgba(19, 59, 40, 0.65);
-      white-space: nowrap;
-    }
-    tbody tr:nth-child(even) { background: rgba(10, 29, 20, 0.55); }
-    tbody tr:hover { background: rgba(24, 255, 136, 0.08); }
-    .node-tag {
-      display: inline-block;
-      padding: 1px 6px;
-      border: 1px solid var(--border-glow);
-      color: var(--neon-green);
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .badge-tp { color: var(--neon-green); font-weight: 700; }
-    .badge-no { color: var(--neon-red); font-weight: 700; }
-
-    @media (max-width: 1220px) {
-      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
-      .charts-grid { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 680px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-  </style>
-</head>
-<body>
-
-  <!-- ================= LOGIN ================= -->
-  <div id="login-screen">
-    <div class="login-box">
-      <img src="logo.png" alt="GISA GARAGE 84" onerror="this.style.display='none'" />
-      <h2>MONSTERA // TERMINAL</h2>
-      <p>AUTHENTICATION REQUIRED — BUILD V1.2</p>
-      <form id="login-form">
-        <input type="text" id="username" placeholder="OPERATOR_ID" required autocomplete="username" />
-        <input type="password" id="password" placeholder="ACCESS_KEY" required autocomplete="current-password" />
-        <button type="submit" id="btn-login">[ EXECUTE LOGIN ]</button>
-      </form>
-      <div id="login-error"></div>
-    </div>
-  </div>
-
-  <!-- ================= DASHBOARD ================= -->
-  <div id="dashboard-screen">
-    <div class="term-frame">
-      <div class="top-bar">
-        <div class="brand-title">
-          <h1>MONSTERA MONITORING // TERMINAL</h1>
-          <div class="brand-sub" id="term-status-line">[SYS_MON] STREAM: CONNECTING... | DB: SUPABASE</div>
-        </div>
-        <div class="header-right">
-          <img src="logo.png" alt="GISA GARAGE 84" onerror="this.style.display='none'" />
-          <button class="btn-term" type="button" onclick="logout()">LOGOUT [ESC]</button>
-        </div>
-      </div>
-
-      <!-- NEWS WARNING BANNER (30 MENIT MENJELANG HIGH/MED) -->
-      <div class="news-banner" id="news-banner">
-        <span id="news-banner-text">[NEWS RADAR] SCANNING HIGH/MEDIUM IMPACT...</span>
-        <span id="news-banner-meta">WINDOW: 30m</span>
-      </div>
-
-      <!-- HEADER KPI (HANYA 7 METRIK) -->
-      <div class="kpi-grid">
-        <div class="kpi-box">
-          <div class="kpi-label">ACTIVE MT5</div>
-          <div class="kpi-val" id="sum-active">0</div>
-          <div class="kpi-sub" id="sum-active-sub">NODES</div>
-        </div>
-        <div class="kpi-box" id="card-floating">
-          <div class="kpi-label">UNREALIZED PNL</div>
-          <div class="kpi-val" id="sum-floating">Rp 0</div>
-          <div class="kpi-sub">LIVE FLOATING</div>
-        </div>
-        <div class="kpi-box">
-          <div class="kpi-label">PROFIT TODAY</div>
-          <div class="kpi-val" id="sum-today">Rp 0</div>
-          <div class="kpi-sub">UTC+0 RESET</div>
-        </div>
-        <div class="kpi-box">
-          <div class="kpi-label">HEARTBEAT CHECK</div>
-          <div class="kpi-val" id="sum-heartbeat">INIT</div>
-          <div class="kpi-sub" id="sum-hb-sub">10S PULSE</div>
-        </div>
-        <div class="kpi-box">
-          <div class="kpi-label">UTC TIME</div>
-          <div class="kpi-val" id="clock-utc">00:00</div>
-          <div class="kpi-sub">UTC +0</div>
-        </div>
-        <div class="kpi-box">
-          <div class="kpi-label">LOCAL TIME</div>
-          <div class="kpi-val" id="clock-wib">00:00</div>
-          <div class="kpi-sub">WIB (UTC+7)</div>
-        </div>
-        <div class="kpi-box">
-          <div class="kpi-label">TRADE SEASON</div>
-          <div class="kpi-val" id="trade-session">ASIA</div>
-          <div class="kpi-sub" id="session-sub">SESSION</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- CHARTS: PIE COMPOSITION + LIVE HOURLY LINE -->
-    <div class="charts-grid">
-      <div class="chart-card">
-        <div class="sec-head">
-          <span>SERVER PNL COMPOSITION [PIE]</span>
-          <span id="pie-total-label">Rp 0</span>
-        </div>
-        <div class="chart-canvas-wrap">
-          <canvas id="pieChart"></canvas>
-        </div>
-      </div>
-
-      <div class="chart-card">
-        <div class="sec-head">
-          <span>TOTAL PROFIT HOURLY TIMELINE [LIVE STREAM]</span>
-          <span id="line-delta-label">LIVE TICK</span>
-        </div>
-        <div class="chart-canvas-wrap">
-          <canvas id="profitLineChart"></canvas>
-        </div>
-      </div>
-    </div>
-
-    <!-- SINGLE UNIFIED TABLE (NO CARDS) -->
-    <div class="term-frame">
-      <div class="sec-head">
-        <span>LIVE TRANSACTION STREAM // ALL NODES</span>
-        <span id="row-count-label">0 ROWS</span>
-      </div>
-
-      <div class="table-toolbar">
-        <div class="filter-group">
-          <label for="filter-node">NODE:</label>
-          <select id="filter-node" onchange="renderTable()">
-            <option value="ALL">ALL NODES</option>
-          </select>
-          <label for="filter-pair">PAIR:</label>
-          <input type="text" id="filter-pair" placeholder="XAUUSDm / BTC..." oninput="renderTable()" />
-        </div>
-        <div class="filter-group">
-          <button class="btn-term" type="button" onclick="openAliasModal()">RENAME NODE</button>
-          <button class="btn-term" type="button" onclick="loadData()">FORCE SYNC</button>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th onclick="setSort('pair')">PAIR</th>
-              <th onclick="setSort('node_id')">ID SERVER / NODE</th>
-              <th onclick="setSort('tgl')">TGL</th>
-              <th onclick="setSort('entry_time')">ENTRY</th>
-              <th class="ctr" onclick="setSort('layers')">LAYER</th>
-              <th class="num" onclick="setSort('max_floating')">MAX FLOATING</th>
-              <th class="ctr" onclick="setSort('hit_tp')">HIT TP</th>
-              <th class="ctr" onclick="setSort('close_duration')">CLOSE TIME</th>
-              <th class="num" onclick="setSort('pnl')">PNL</th>
-            </tr>
-          </thead>
-          <tbody id="tx-tbody">
-            <tr><td colspan="9" class="ctr" style="padding:18px;color:var(--text-dim);">WAITING FOR SUPABASE STREAM...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const SUPABASE_URL      = "https://ensquougpkhcynmlmmhz.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_raum1xDNLZGli8DIViGD5w_ZhjQqHPd";
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    let currentUser = null;
-    let refreshTimer = null;
-    let allHistoryRows = [];
-    let latestNodes = [];
-    let sortField = "created_at";
-    let sortAsc = false;
-
-    let pieChart = null;
-    let lineChart = null;
-    const hourlySeries = [];
-    const ALIAS_KEY = "monstera_node_aliases_v1";
-
-    function getNodeAliases() {
-      try {
-        const raw = localStorage.getItem(ALIAS_KEY);
-        const obj = raw ? JSON.parse(raw) : {};
-        return (obj && typeof obj === "object") ? obj : {};
-      } catch {
-        return {};
-      }
-    }
-
-    function getNodeLabel(nodeId) {
-      const id = String(nodeId || "-");
-      const aliases = getNodeAliases();
-      const custom = (aliases[id] || "").trim();
-      return custom ? `${custom} [${id}]` : id;
-    }
-
-    function openAliasModal() {
-      const modal = document.getElementById("alias-modal");
-      const listEl = document.getElementById("alias-list");
-      const aliases = getNodeAliases();
-      const ids = Array.from(new Set([
-        ...latestNodes.map(n => String(n.node_id)),
-        ...allHistoryRows.map(r => String(r.node_id))
-      ])).filter(Boolean);
-
-      listEl.innerHTML = ids.map(id => `
-        <div style="display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;">
-          <span style="color:#18ff88;font-size:12px;">${id}</span>
-          <input type="text" data-alias-id="${id}" value="${(aliases[id] || '').replace(/"/g, '&quot;')}"
-                 placeholder="Nama server (mis. E7BB_XAU)"
-                 style="background:#030906;border:1px solid #133b28;color:#b7f7d2;padding:6px 8px;font-size:12px;outline:none;" />
-        </div>
-      `).join("") || `<div style="color:#4e8c6a;font-size:11px;">Belum ada Node terdeteksi.</div>`;
-      modal.style.display = "flex";
-    }
-
-    function closeAliasModal() {
-      document.getElementById("alias-modal").style.display = "none";
-    }
-
-    function saveAliases() {
-      const inputs = document.querySelectorAll("#alias-list input[data-alias-id]");
-      const next = {};
-      inputs.forEach(inp => {
-        const val = inp.value.trim();
-        if (val) next[inp.dataset.aliasId] = val;
-      });
-      localStorage.setItem(ALIAS_KEY, JSON.stringify(next));
-      closeAliasModal();
-      loadData();
-    }
-
-    function resetAliases() {
-      localStorage.removeItem(ALIAS_KEY);
-      closeAliasModal();
-      loadData();
-    }
-
-    const NEWS_SCHEDULE_UTC = [
-      { currency: "USD", impact: "HIGH",   title: "NFP / Non-Farm Payrolls", hour: 13, minute: 30 },
-      { currency: "USD", impact: "HIGH",   title: "CPI Inflation Rate",      hour: 13, minute: 30 },
-      { currency: "USD", impact: "HIGH",   title: "FOMC Rate Statement",     hour: 19, minute: 0 },
-      { currency: "USD", impact: "MEDIUM", title: "Core PCE Price Index",    hour: 13, minute: 30 },
-      { currency: "USD", impact: "MEDIUM", title: "Initial Jobless Claims",  hour: 13, minute: 30 }
-    ];
-
-    function fmtRp(num) {
-      const n = Number(num) || 0;
-      const sign = n < 0 ? "-" : "";
-      return sign + "Rp " + Math.round(Math.abs(n)).toLocaleString("id-ID");
-    }
-
-    function colorClass(num) {
-      const n = Number(num) || 0;
-      if (n > 0) return "text-green";
-      if (n < 0) return "text-red";
-      return "";
-    }
-
-    function updateNewsRadar(now) {
-      const banner = document.getElementById("news-banner");
-      const txtEl  = document.getElementById("news-banner-text");
-      const metaEl = document.getElementById("news-banner-meta");
-      const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
-
-      let nearest = null;
-      for (const ev of NEWS_SCHEDULE_UTC) {
-        const evMin = ev.hour * 60 + ev.minute;
-        const diff = evMin - nowMin;
-        if (diff >= -15 && diff <= 30) {
-          if (!nearest || diff < nearest.diff) nearest = { ...ev, diff };
-        }
-      }
-
-      if (!nearest) {
-        banner.style.display = "none";
-        banner.classList.remove("critical");
-        return;
-      }
-
-      banner.style.display = "flex";
-      if (nearest.diff <= 15) {
-        banner.classList.add("critical");
-        txtEl.textContent = `[CRITICAL NEWS] ${nearest.currency} ${nearest.title} (${nearest.impact}) IN ${nearest.diff}m`;
-      } else {
-        banner.classList.remove("critical");
-        txtEl.textContent = `[WARNING NEWS] ${nearest.currency} ${nearest.title} (${nearest.impact}) IN ${nearest.diff}m`;
-      }
-      metaEl.textContent = `WINDOW: 30m | ${String(nearest.hour).padStart(2,'0')}:${String(nearest.minute).padStart(2,'0')} UTC`;
-    }
-
-    function updateClocks() {
+# Helper functions to parse DD/MM/YY (tgl) and check UTC+0 today
+helper_code = """    function getTodayUtcDateStr() {
       const now = new Date();
-      const utcH = String(now.getUTCHours()).padStart(2, "0");
-      const utcM = String(now.getUTCMinutes()).padStart(2, "0");
-      document.getElementById("clock-utc").textContent = `${utcH}.${utcM}`;
-
-      const wibDate = new Date(now.getTime() + 7 * 3600 * 1000);
-      const wibH = String(wibDate.getUTCHours()).padStart(2, "0");
-      const wibM = String(wibDate.getUTCMinutes()).padStart(2, "0");
-      document.getElementById("clock-wib").textContent = `${wibH}.${wibM}`;
-
-      const h = now.getUTCHours();
-      let session = "ASIA";
-      let sub = "TOKYO/SYDNEY";
-      if (h >= 13 && h < 17) { session = "LONDON/NY"; sub = "OVERLAP"; }
-      else if (h >= 8 && h < 13) { session = "LONDON"; sub = "EU SESSION"; }
-      else if (h >= 17 && h < 22) { session = "NEW YORK"; sub = "US SESSION"; }
-      document.getElementById("trade-session").textContent = session;
-      document.getElementById("session-sub").textContent = sub;
-
-      updateNewsRadar(now);
+      const dd = String(now.getUTCDate()).padStart(2, "0");
+      const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
+      const yy = String(now.getUTCFullYear()).slice(-2);
+      return `${dd}/${mm}/${yy}`;
     }
 
-    function initCharts() {
-      const pieCtx = document.getElementById("pieChart").getContext("2d");
-      pieChart = new Chart(pieCtx, {
-        type: "doughnut",
-        data: {
-          labels: [],
-          datasets: [{
-            data: [],
-            backgroundColor: [
-              "rgba(24, 255, 136, 0.34)",
-              "rgba(16, 185, 129, 0.28)",
-              "rgba(5, 150, 105, 0.30)",
-              "rgba(52, 211, 153, 0.22)",
-              "rgba(255, 184, 0, 0.24)",
-              "rgba(0, 229, 255, 0.20)"
-            ],
-            borderColor: [
-              "#18ff88",
-              "#10b981",
-              "#34d399",
-              "#6ee7b7",
-              "#ffb800",
-              "#00e5ff"
-            ],
-            borderWidth: 1.5,
-            hoverOffset: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: "54%",
-          plugins: {
-            legend: {
-              position: "right",
-              labels: {
-                color: "#b7f7d2",
-                boxWidth: 12,
-                boxHeight: 12,
-                padding: 12,
-                font: { family: "JetBrains Mono, Consolas, monospace", size: 11 }
-              }
-            },
-            tooltip: {
-              backgroundColor: "#030906",
-              borderColor: "#18ff88",
-              borderWidth: 1,
-              titleColor: "#18ff88",
-              bodyColor: "#b7f7d2",
-              titleFont: { family: "JetBrains Mono, Consolas, monospace", size: 11 },
-              bodyFont: { family: "JetBrains Mono, Consolas, monospace", size: 11 },
-              callbacks: {
-                label: (ctx) => {
-                  const val = Number(ctx.raw) || 0;
-                  const arr = ctx.dataset.data || [];
-                  const sum = arr.reduce((a, b) => a + (Number(b) || 0), 0);
-                  const pct = sum > 0 ? ((val / sum) * 100).toFixed(1) : "0.0";
-                  return ` ${fmtRp(val)} (${pct}%)`;
-                }
-              }
-            }
-          }
+    function isTodayRow(row) {
+      const todayUtc = getTodayUtcDateStr();
+      const tgl = String(row.tgl || "").trim();
+      if (tgl) return tgl === todayUtc;
+      if (row.created_at) {
+        const d = new Date(row.created_at);
+        if (!isNaN(d.getTime())) {
+          const dd = String(d.getUTCDate()).padStart(2, "0");
+          const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+          const yy = String(d.getUTCFullYear()).slice(-2);
+          return `${dd}/${mm}/${yy}` === todayUtc;
         }
-      });
-
-      const lineCtx = document.getElementById("profitLineChart").getContext("2d");
-      lineChart = new Chart(lineCtx, {
-        type: "line",
-        data: {
-          labels: [],
-          datasets: [{
-            label: "Total Profit (IDR)",
-            data: [],
-            borderColor: "#18ff88",
-            backgroundColor: "rgba(24, 255, 136, 0.12)",
-            borderWidth: 2,
-            tension: 0.25,
-            fill: true,
-            pointRadius: 2
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 250 },
-          scales: {
-            x: { ticks: { color: "#4e8c6a", font: { size: 10 } }, grid: { color: "rgba(19,59,40,0.5)" } },
-            y: { ticks: { color: "#b7f7d2", font: { size: 10 } }, grid: { color: "rgba(19,59,40,0.5)" } }
-          },
-          plugins: {
-            legend: { labels: { color: "#b7f7d2", font: { size: 11 } } }
-          }
-        }
-      });
+      }
+      return false;
     }
 
-    function updateCharts(nodes, histories) {
-      if (!pieChart || !lineChart) return;
+    function getTodayHistoryRows() {
+      return allHistoryRows.filter(isTodayRow);
+    }
+"""
 
-      const pnlByNode = new Map();
+target_vars = "    let allHistoryRows = [];"
+assert target_vars in html, "target_vars not found"
+html = html.replace(target_vars, target_vars + "\n" + helper_code, 1)
+
+# Filter updateCharts to use today's rows only
+old_pie_block = """      const pnlByNode = new Map();
       histories.forEach(h => {
         const nid = String(h.node_id || "UNKNOWN");
         const val = Math.max(0, Number(h.pnl) || 0);
         pnlByNode.set(nid, (pnlByNode.get(nid) || 0) + val);
-      });
-      if (pnlByNode.size === 0) {
-        nodes.forEach(n => {
-          const nid = String(n.node_id || "UNKNOWN");
-          pnlByNode.set(nid, Math.max(0, Number(n.profit_today) || 0));
-        });
-      }
+      });"""
 
-      const labels = Array.from(pnlByNode.keys()).map(id => getNodeLabel(id));
-      const vals   = Array.from(pnlByNode.values());
-      const totalPie = vals.reduce((a, b) => a + b, 0);
+new_pie_block = """      const todayHist = histories.filter(isTodayRow);
+      const pnlByNode = new Map();
+      todayHist.forEach(h => {
+        const nid = String(h.node_id || "UNKNOWN");
+        const val = Math.max(0, Number(h.pnl) || 0);
+        pnlByNode.set(nid, (pnlByNode.get(nid) || 0) + val);
+      });"""
 
-      pieChart.data.labels = labels;
-      pieChart.data.datasets[0].data = vals;
-      pieChart.update("none");
-      document.getElementById("pie-total-label").textContent = fmtRp(totalPie);
+assert old_pie_block in html, "old_pie_block not found"
+html = html.replace(old_pie_block, new_pie_block, 1)
 
-      const bucketMap = new Map();
+old_line_block = """      const bucketMap = new Map();
       histories.slice().reverse().forEach(h => {
         const rawTime = String(h.entry_time || "00:00");
         const hrKey = rawTime.slice(0, 2) + ":00";
         bucketMap.set(hrKey, (bucketMap.get(hrKey) || 0) + (Number(h.pnl) || 0));
-      });
+      });"""
 
-      const now = new Date();
-      const liveLabel = `${String(now.getUTCHours()).padStart(2,"0")}:${String(now.getUTCMinutes()).padStart(2,"0")}:${String(now.getUTCSeconds()).padStart(2,"0")}`;
-      const sumToday = nodes.reduce((acc, n) => acc + (Number(n.profit_today) || 0), 0);
-      const sumFlt   = nodes.reduce((acc, n) => acc + (Number(n.floating) || 0), 0);
-      const liveTotal = sumToday + sumFlt;
+new_line_block = """      const bucketMap = new Map();
+      todayHist.slice().reverse().forEach(h => {
+        const rawTime = String(h.entry_time || "00:00");
+        const hrKey = rawTime.slice(0, 2) + ":00";
+        bucketMap.set(hrKey, (bucketMap.get(hrKey) || 0) + (Number(h.pnl) || 0));
+      });"""
 
-      let seriesLabels = Array.from(bucketMap.keys());
-      let seriesData   = Array.from(bucketMap.values());
+assert old_line_block in html, "old_line_block not found"
+html = html.replace(old_line_block, new_line_block, 1)
 
-      if (seriesLabels.length === 0) {
-        hourlySeries.push({ label: liveLabel, value: liveTotal });
-        if (hourlySeries.length > 36) hourlySeries.shift();
-        seriesLabels = hourlySeries.map(p => p.label);
-        seriesData   = hourlySeries.map(p => p.value);
-      } else {
-        seriesLabels.push(liveLabel);
-        seriesData.push(liveTotal);
-      }
-
-      lineChart.data.labels = seriesLabels;
-      lineChart.data.datasets[0].data = seriesData;
-      lineChart.update("none");
-      document.getElementById("line-delta-label").textContent = `LIVE: ${fmtRp(liveTotal)}`;
-    }
-
-    function setSort(field) {
-      if (sortField === field) sortAsc = !sortAsc;
-      else { sortField = field; sortAsc = false; }
-      renderTable();
-    }
-
-    function renderTable() {
-      const tbody = document.getElementById("tx-tbody");
-      const selNode = document.getElementById("filter-node").value;
-      const qPair = (document.getElementById("filter-pair").value || "").trim().toLowerCase();
-
-      let rows = allHistoryRows.filter(r => {
+# Filter renderTable to only show today's rows (UTC+0)
+old_render_filter = """      let rows = allHistoryRows.filter(r => {
         if (selNode !== "ALL" && String(r.node_id) !== selNode) return false;
         if (qPair && !String(r.pair || "").toLowerCase().includes(qPair)) return false;
         return true;
-      });
+      });"""
 
-      rows.sort((a, b) => {
-        const va = a[sortField];
-        const vb = b[sortField];
-        if (typeof va === "number" || typeof vb === "number") {
-          return sortAsc ? (Number(va) || 0) - (Number(vb) || 0) : (Number(vb) || 0) - (Number(va) || 0);
-        }
-        return sortAsc
-          ? String(va || "").localeCompare(String(vb || ""))
-          : String(vb || "").localeCompare(String(va || ""));
-      });
+new_render_filter = """      const todayStr = getTodayUtcDateStr();
+      let rows = allHistoryRows.filter(r => {
+        if (!isTodayRow(r)) return false;
+        if (selNode !== "ALL" && String(r.node_id) !== selNode) return false;
+        if (qPair && !String(r.pair || "").toLowerCase().includes(qPair)) return false;
+        return true;
+      });"""
 
-      document.getElementById("row-count-label").textContent = `${rows.length} ROWS`;
+assert old_render_filter in html, "old_render_filter not found"
+html = html.replace(old_render_filter, new_render_filter, 1)
 
-      if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="ctr" style="padding:18px;color:var(--text-dim);">NO MATCHING TRANSACTION ROWS</td></tr>`;
-        return;
-      }
+# Update row-count-label to also display UTC+0 date
+old_count_lbl = 'document.getElementById("row-count-label").textContent = `${rows.length} ROWS`;'
+new_count_lbl = 'document.getElementById("row-count-label").textContent = `${rows.length} ROWS (UTC+0 ${todayStr})`;'
+assert old_count_lbl in html, "old_count_lbl not found"
+html = html.replace(old_count_lbl, new_count_lbl, 1)
 
-      tbody.innerHTML = rows.map(r => {
-        const hitTp = r.hit_tp === "Yes";
-        return `
-          <tr>
-            <td style="font-weight:700;color:#fff;">${r.pair || "-"}</td>
-            <td><span class="node-tag">${getNodeLabel(r.node_id)}</span></td>
-            <td>${r.tgl || "-"}</td>
-            <td>${r.entry_time || "-"}</td>
-            <td class="ctr">${r.layers ?? 0}</td>
-            <td class="num ${colorClass(r.max_floating)}">${fmtRp(r.max_floating)}</td>
-            <td class="ctr ${hitTp ? "badge-tp" : "badge-no"}">${r.hit_tp || "No"}</td>
-            <td class="ctr">${r.close_duration || "-"}</td>
-            <td class="num ${colorClass(r.pnl)}" style="font-weight:700;">${fmtRp(r.pnl)}</td>
-          </tr>`;
-      }).join("");
-    }
+# Update section head label for clarity
+html = html.replace(
+    "<span>LIVE TRANSACTION STREAM // ALL NODES</span>",
+    "<span>LIVE TRANSACTION STREAM // TODAY ONLY (UTC+0)</span>",
+    1
+)
 
-    async function loadData() {
-      if (!currentUser) return;
+with open("index_terminal.html", "w", encoding="utf-8") as f:
+    f.write(html)
 
-      const { data: nodes, error: errNodes } = await db
-        .from("mt5_nodes")
-        .select("*")
-        .order("node_id", { ascending: true });
-      if (errNodes || !nodes) return;
+with open("index_terminal_today_only.html", "w", encoding="utf-8") as f:
+    f.write(html)
 
-      let filteredNodes = nodes;
-      if (currentUser.allowed_nodes && currentUser.allowed_nodes.toUpperCase() !== "ALL") {
-        const allowed = currentUser.allowed_nodes.split(",").map(s => s.trim());
-        filteredNodes = nodes.filter(n => allowed.includes(n.node_id));
-      }
-      latestNodes = filteredNodes;
-
-      const nowMs = Date.now();
-      let activeCount = 0;
-      let offlineIds = [];
-      let totFlt = 0;
-      let totToday = 0;
-
-      const seenAcc = new Map();
-      filteredNodes.forEach(n => {
-        const updatedMs = new Date(n.updated_at).getTime();
-        const isOnline = (nowMs - updatedMs) <= 60000;
-        if (isOnline) activeCount++;
-        else offlineIds.push(n.node_id);
-
-        const key = String(n.account_number || n.node_id);
-        const ts = new Date(n.updated_at || 0).getTime() || 0;
-        const prev = seenAcc.get(key);
-        if (!prev || ts >= prev.ts) {
-          seenAcc.set(key, {
-            ts,
-            floating: Number(n.floating) || 0,
-            today: Number(n.profit_today) || 0
-          });
-        }
-      });
-
-      seenAcc.forEach(v => {
-        totFlt += v.floating;
-        totToday += v.today;
-      });
-
-      document.getElementById("sum-active").textContent = activeCount;
-      document.getElementById("sum-active-sub").textContent = `${seenAcc.size} ACCOUNTS`;
-
-      const fltEl = document.getElementById("sum-floating");
-      const fltCard = document.getElementById("card-floating");
-      fltEl.textContent = fmtRp(totFlt);
-      fltEl.className = `kpi-val ${colorClass(totFlt)}`;
-      fltCard.classList.remove("flt-minus", "flt-danger");
-      if (totFlt < -500000) fltCard.classList.add("flt-danger");
-      else if (totFlt < 0) fltCard.classList.add("flt-minus");
-
-      const todayEl = document.getElementById("sum-today");
-      todayEl.textContent = fmtRp(totToday);
-      todayEl.className = `kpi-val ${colorClass(totToday)}`;
-
-      const hbEl = document.getElementById("sum-heartbeat");
-      if (offlineIds.length > 0) {
-        hbEl.textContent = `OFF: ${offlineIds[0]}`;
-        hbEl.className = "kpi-val text-red";
-      } else {
-        hbEl.textContent = filteredNodes.length > 0 ? "ALL ONLINE" : "NO DATA";
-        hbEl.className = "kpi-val text-green";
-      }
-
-      document.getElementById("term-status-line").textContent =
-        `[SYS_MON] ACTIVE=${activeCount}/${filteredNodes.length} | SYNC=${new Date().toLocaleTimeString("id-ID")}`;
-
-      const filterSel = document.getElementById("filter-node");
-      const curSel = filterSel.value;
-      const nodeIds = Array.from(new Set(filteredNodes.map(n => String(n.node_id))));
-      filterSel.innerHTML = `<option value="ALL">ALL NODES</option>` +
-        nodeIds.map(id => `<option value="${id}">${getNodeLabel(id)}</option>`).join("");
-      if (nodeIds.includes(curSel)) filterSel.value = curSel;
-
-      let histories = [];
-      if (nodeIds.length > 0) {
-        const { data: histRows } = await db
-          .from("mt5_history")
-          .select("*")
-          .in("node_id", nodeIds)
-          .order("created_at", { ascending: false })
-          .limit(500);
-        if (histRows) histories = histRows;
-      }
-      allHistoryRows = histories;
-
-      renderTable();
-      updateCharts(filteredNodes, histories);
-    }
-
-    document.getElementById("login-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const u = document.getElementById("username").value.trim();
-      const p = document.getElementById("password").value.trim();
-      const errEl = document.getElementById("login-error");
-      const btn = document.getElementById("btn-login");
-      errEl.textContent = "";
-      btn.disabled = true;
-
-      const { data, error } = await db
-        .from("web_users")
-        .select("*")
-        .eq("username", u)
-        .eq("password", p)
-        .eq("is_active", true)
-        .maybeSingle();
-
-      btn.disabled = false;
-      if (error || !data) {
-        errEl.textContent = "ACCESS DENIED: INVALID CREDENTIALS";
-        return;
-      }
-      currentUser = data;
-      localStorage.setItem("monstera_user", JSON.stringify(data));
-      startDashboard();
-    });
-
-    function logout() {
-      localStorage.removeItem("monstera_user");
-      currentUser = null;
-      if (refreshTimer) clearInterval(refreshTimer);
-      document.getElementById("dashboard-screen").style.display = "none";
-      document.getElementById("login-screen").style.display = "flex";
-    }
-
-    function startDashboard() {
-      document.getElementById("login-screen").style.display = "none";
-      document.getElementById("dashboard-screen").style.display = "block";
-      initCharts();
-      updateClocks();
-      setInterval(updateClocks, 1000);
-      loadData();
-      if (refreshTimer) clearInterval(refreshTimer);
-      refreshTimer = setInterval(loadData, 5000);
-    }
-
-    const saved = localStorage.getItem("monstera_user");
-    if (saved) {
-      try {
-        currentUser = JSON.parse(saved);
-        startDashboard();
-      } catch {
-        localStorage.removeItem("monstera_user");
-      }
-    }
-  </script>
-
-  <!-- MODAL RENAME NODE ALIAS -->
-  <div id="alias-modal" style="display:none;position:fixed;inset:0;background:rgba(3,9,6,0.85);z-index:999;align-items:center;justify-content:center;padding:16px;">
-    <div style="width:100%;max-width:460px;background:#07140e;border:1px solid #18ff88;padding:18px;box-shadow:0 0 24px rgba(24,255,136,0.2);">
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #133b28;padding-bottom:8px;margin-bottom:12px;">
-        <span style="color:#18ff88;font-size:12px;font-weight:700;">NODE ALIAS CONFIG // DISPLAY LABEL</span>
-        <button type="button" class="btn-term" onclick="closeAliasModal()">X</button>
-      </div>
-      <p style="font-size:11px;color:#4e8c6a;margin-bottom:12px;">Ubah label tampilan Node ID (misal: bac880 -> XAU_GILANG). Tidak mengubah ID asli di Supabase/EA.</p>
-      <div id="alias-list" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;margin-bottom:14px;"></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn-term" onclick="resetAliases()">RESET</button>
-        <button type="button" class="btn-term" onclick="saveAliases()">SAVE ALIAS</button>
-      </div>
-    </div>
-  </div>
-</body>
-</html>
+print("Updated index_terminal.html and saved index_terminal_today_only.html")
