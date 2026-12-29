@@ -407,12 +407,10 @@
         </div>
       </div>
 
-      <!-- LIVE PRICE TICKER BANNER (AUTO + DEFAULT XAUUSD / BTCUSD / USTEC) -->
-      <div class="ticker-wrap" title="Hover untuk pause | Otomatis menampilkan XAUUSD, BTCUSD, USTEC/NAS100 & pair aktif">
+      <!-- PROFIT PER PAIR TICKER BANNER (TANPA SUFFIX/PREFIX) -->
+      <div class="ticker-wrap" title="Hover untuk pause | Total Profit Hari Ini (UTC+0) per pair tanpa suffix (m/c/dll)">
         <div class="ticker-track" id="price-ticker-track">
-          <span class="ticker-item"><span class="ticker-sym">XAUUSD</span> <span class="ticker-price">MEMUAT...</span></span>
-          <span class="ticker-item"><span class="ticker-sym">BTCUSD</span> <span class="ticker-price">MEMUAT...</span></span>
-          <span class="ticker-item"><span class="ticker-sym">USTEC / NAS100</span> <span class="ticker-price">MEMUAT...</span></span>
+          <span class="ticker-item"><span class="ticker-sym">PROFIT PER PAIR</span> <span class="ticker-price">MEMUAT...</span></span>
         </div>
       </div>
 
@@ -634,98 +632,73 @@
     }
 
 
-    // ================= LIVE PRICE TICKER (DEFAULT + ACTIVE PAIRS) =================
-    const tickerPrices = new Map([
-      ["XAUUSD", { label: "XAUUSD", price: "-", chg: 0 }],
-      ["BTCUSD", { label: "BTCUSD", price: "-", chg: 0 }],
-      ["USTEC",  { label: "USTEC/NAS100", price: "-", chg: 0 }]
-    ]);
-
-    function normalizeBasePair(sym) {
-      return String(sym || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    // ================= TOTAL PROFIT PER PAIR TICKER (TANPA SUFFIX) =================
+    function normalizePairGroup(sym) {
+      let s = String(sym || "").toUpperCase().trim().replace(/[^A-Z0-9]/g, "");
+      if (!s) return "OTHER";
+      // Hapus suffix akun broker umum seperti m, c, z, r, pro, micro, raw, std di akhir simbol
+      if (s.startsWith("XAUUSD")) return "XAUUSD";
+      if (s.startsWith("XAGUSD")) return "XAGUSD";
+      if (s.startsWith("BTCUSD")) return "BTCUSD";
+      if (s.startsWith("ETHUSD")) return "ETHUSD";
+      if (s.startsWith("USTEC") || s.startsWith("NAS100") || s.startsWith("NDX")) return "USTEC";
+      if (s.startsWith("US30") || s.startsWith("DJ30")) return "US30";
+      if (s.startsWith("US500") || s.startsWith("SPX")) return "US500";
+      if (s.length === 7 && (s.endsWith("M") || s.endsWith("C") || s.endsWith("Z"))) return s.slice(0, 6);
+      if (s.endsWith("USDT")) return s.replace("USDT", "USD");
+      return s;
     }
 
-    function getTrackedTickerSymbols() {
-      const defaults = ["XAUUSD", "BTCUSD", "USTEC"];
-      const activePairs = Array.from(new Set(
-        latestNodes.map(n => normalizeBasePair(n.symbol)).filter(Boolean)
-      ));
-      const extra = activePairs.filter(p =>
-        !p.includes("XAUUSD") && !p.includes("BTCUSD") && !p.includes("USTEC") && !p.includes("NAS100")
-      );
-      return [...defaults, ...extra];
+    function fmtShortProfit(num) {
+      const n = Number(num) || 0;
+      const sign = n < 0 ? "-" : "";
+      const abs = Math.abs(n);
+      if (abs >= 1000) {
+        const k = Math.round(abs / 1000);
+        return `${sign}${k.toLocaleString("id-ID")}K`;
+      }
+      return `${sign}${Math.round(abs).toLocaleString("id-ID")}`;
     }
 
-    function renderPriceTicker() {
+    function renderPairProfitTicker(histories) {
       const track = document.getElementById("price-ticker-track");
       if (!track) return;
-      const syms = getTrackedTickerSymbols();
-      const itemsHtml = syms.map(sym => {
-        const entry = tickerPrices.get(sym) || { label: sym, price: "ACTIVE", chg: 0 };
-        const chgVal = Number(entry.chg) || 0;
-        const chgCls = chgVal >= 0 ? "ticker-chg-up" : "ticker-chg-dn";
-        const chgStr = (chgVal >= 0 ? "+" : "") + chgVal.toFixed(2) + "%";
+
+      const todayHist = (histories || []).filter(isTodayRow);
+      const profitByPair = new Map();
+
+      todayHist.forEach(h => {
+        const pairKey = normalizePairGroup(h.pair);
+        const pnl = Number(h.pnl) || 0;
+        profitByPair.set(pairKey, (profitByPair.get(pairKey) || 0) + pnl);
+      });
+
+      const entries = Array.from(profitByPair.entries()).sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) {
+        track.innerHTML = `<span class="ticker-item"><span class="ticker-sym">TODAY (UTC+0)</span> <span class="ticker-price">BELUM ADA TRANSAKSI</span></span>`;
+        return;
+      }
+
+      const totalPos = entries.reduce((acc, [, v]) => acc + Math.max(0, v), 0);
+      const totalAbs = entries.reduce((acc, [, v]) => acc + Math.abs(v), 0);
+      const denom = totalPos > 0 ? totalPos : totalAbs;
+
+      const itemsHtml = entries.map(([pair, val]) => {
+        const pctVal = denom > 0 ? ((totalPos > 0 ? Math.max(0, val) : Math.abs(val)) / denom) * 100 : 0;
+        const pctStr = `${Math.round(pctVal)}%`;
+        const valCls = val >= 0 ? "ticker-chg-up" : "ticker-chg-dn";
         return `
           <span class="ticker-item">
-            <span class="ticker-sym">${entry.label}</span>
-            <span class="ticker-price">${entry.price}</span>
-            ${entry.price !== "-" && entry.price !== "ACTIVE" ? `<span class="${chgCls}">${chgStr}</span>` : ""}
+            <span class="ticker-sym">${pair}</span>
+            <span class="ticker-sep" style="margin-left:0;">|</span>
+            <span class="ticker-price ${valCls}">${fmtShortProfit(val)}</span>
+            <span class="ticker-sep" style="margin-left:0;">|</span>
+            <span class="${valCls}">${pctStr}</span>
             <span class="ticker-sep">//</span>
           </span>`;
       }).join("");
-      // Gandakan isi agar animasi scroll berjalan mulus tanpa jeda
+
       track.innerHTML = itemsHtml + itemsHtml;
-    }
-
-    async function fetchLiveTickerPrices() {
-      // 1. BTCUSD via Binance public REST (cepat, gratis, tanpa API key)
-      try {
-        const r = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT");
-        if (r.ok) {
-          const d = await r.json();
-          const p = Number(d.lastPrice);
-          const chg = Number(d.priceChangePercent);
-          tickerPrices.set("BTCUSD", {
-            label: "BTCUSD",
-            price: "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-            chg
-          });
-        }
-      } catch (e) {}
-
-      // 2. XAUUSD via CoinGecko PAXG (proxy spot emas 1:1, gratis & CORS-friendly)
-      try {
-        const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd&include_24hr_change=true");
-        if (r.ok) {
-          const d = await r.json();
-          const pg = d["pax-gold"];
-          if (pg && pg.usd) {
-            tickerPrices.set("XAUUSD", {
-              label: "XAUUSD (SPOT)",
-              price: "$" + Number(pg.usd).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-              chg: Number(pg.usd_24h_change) || 0
-            });
-          }
-        }
-      } catch (e) {}
-
-      // 3. USTEC/NAS100: jika broker tidak expose CORS publik, tetap tampilkan slot live dari EA/node jika ada
-      const nasNode = latestNodes.find(n => /USTEC|NAS100|NDX/i.test(String(n.symbol || "")));
-      if (nasNode && nasNode.symbol) {
-        tickerPrices.set("USTEC", {
-          label: "USTEC/NAS100",
-          price: "PAIR AKTIF",
-          chg: 0
-        });
-      } else {
-        tickerPrices.set("USTEC", {
-          label: "USTEC/NAS100",
-          price: "STANDBY",
-          chg: 0
-        });
-      }
-
-      renderPriceTicker();
     }
 
     const NEWS_SCHEDULE_UTC = [
@@ -1065,6 +1038,7 @@
 
       renderTable();
       updateCharts(filteredNodes, histories);
+      renderPairProfitTicker(histories);
     }
 
     document.getElementById("login-form").addEventListener("submit", async (e) => {
@@ -1109,8 +1083,6 @@
       updateClocks();
       setInterval(updateClocks, 1000);
       loadData();
-      fetchLiveTickerPrices();
-      setInterval(fetchLiveTickerPrices, 15000);
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = setInterval(loadData, 5000);
     }
